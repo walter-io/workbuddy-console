@@ -20,6 +20,7 @@ import {
 import { get } from './lib/api';
 import { onUpdateChecked } from './lib/appUpdate';
 import PageGuide from './components/PageGuide';
+import ThanksDock from './components/ThanksDock';
 import { GUIDES, type GuideKey } from './lib/guides';
 import type { AccountsResponse, AppUpdateInfo, LoadedInfo } from './lib/types';
 import SettingsPage from './pages/SettingsPage';
@@ -442,6 +443,8 @@ export default function App() {
               </div>
             </main>
           </div>
+          {/* 右下角常驻：所有页面都能看到的「开发者感谢」小挂件 */}
+          <ThanksDock />
         </div>
       </ConfirmProvider>
     </ToastProvider>
