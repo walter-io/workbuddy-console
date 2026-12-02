@@ -17,6 +17,9 @@ export default function ThanksDock() {
       title="开发者感谢 · 点击头像或姓名访问主页"
       className="flex flex-col gap-0.5"
     >
+      <div className="px-1.5 pb-0.5 text-[11px] font-medium tracking-wide text-zinc-400">
+        特别特别感谢
+      </div>
       {CONTRIBUTORS.map((c) => (
         <a
           key={c.name}

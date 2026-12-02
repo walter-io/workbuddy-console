@@ -318,9 +318,9 @@ export default function App() {
               })}
             </nav>
 
-            {/* 开发者感谢：按界面标注留在侧栏下半部空白，所有页面常驻。
-                底部状态/版本信息已迁往「设置 → 关于」，这里不再重复；pb-40 用于保持标注高度。 */}
-            <div className="mt-auto px-3.5 pt-2 pb-40">
+            {/* 开发者感谢：贴侧栏底部常驻，所有页面可见。
+                状态/版本信息已迁往「设置 → 关于」，这里用感谢区填满底部空白。 */}
+            <div className="mt-auto px-3.5 pt-2 pb-3">
               <ThanksDock />
             </div>
           </aside>
