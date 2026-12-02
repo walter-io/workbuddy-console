@@ -93,10 +93,10 @@ function createTray() {
   if (icon.isEmpty()) return; // 图标缺失时不建托盘，窗口关闭将直接退出（见 close 处理）
 
   tray = new Tray(icon);
-  tray.setToolTip('workbuddy控制台');
+  tray.setToolTip('Token控制台');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: '打开 workbuddy控制台', click: showWindow },
+      { label: '打开 Token控制台', click: showWindow },
       { type: 'separator' },
       {
         label: '开机自动启动',
@@ -131,7 +131,7 @@ async function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 600,
-    title: 'workbuddy控制台',
+    title: 'Token控制台',
     icon: buildRes('icon.png'),
     autoHideMenuBar: true,
     backgroundColor: '#f4f4f5',
@@ -189,7 +189,7 @@ async function createWindow() {
     // Windows 用户习惯「点 X 就是关」，首次隐藏时用气泡提示一次
     if (process.platform === 'win32' && tray) {
       tray.displayBalloon({
-        title: 'workbuddy控制台仍在后台运行',
+        title: 'Token控制台仍在后台运行',
         content: '每日签到自动巡检继续工作中。右键托盘图标可打开窗口或退出。',
         iconType: 'info',
       });
@@ -211,7 +211,7 @@ app.whenReady()
   })
   .catch((err) => {
     // 服务启动失败时弹出系统对话框而不是白屏
-    dialog.showErrorBox('workbuddy控制台启动失败', String(err?.message || err));
+    dialog.showErrorBox('Token控制台启动失败', String(err?.message || err));
     app.quit();
   });
 

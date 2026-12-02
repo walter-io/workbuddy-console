@@ -197,7 +197,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
   },
 
   zcode: {
-    title: 'ZCode 管理使用指南',
+    title: 'zcode 使用指南',
     subtitle: '多个 ZCode 账号一键切换、看 Token 与免费额度、把 ZCode 当 OpenAI 接口给别的 agent 用',
     steps: [
       {
@@ -237,7 +237,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
     prompt: {
       title: '让 AI 修复通道（复制给你的 AI）',
       desc: '领到 ZCode 免费额度卡、在客户端左下角切到免费通道并选好免费模型后，如果本控制台的反向代理 / 额度读取还是不通，把下面整段复制给你自己的 AI。⚠ 这段流程作者还没在新卡上实测过。',
-      text: `你是我电脑上的 AI 助手。请帮我检查并修复「workbuddy控制台」里 ZCode 免费通道（反向代理 /v1z 与额度读取），让它用上我刚领到的 ZCode 免费额度。严格按下面做，每步做完用一两句话告诉我结果。
+      text: `你是我电脑上的 AI 助手。请帮我检查并修复「Token控制台」里 ZCode 免费通道（反向代理 /v1z 与额度读取），让它用上我刚领到的 ZCode 免费额度。严格按下面做，每步做完用一两句话告诉我结果。
 
 
 1. 任何 token、Key、Cookie、密码、邮箱、手机号都不许打印到屏幕、写进日志或发给任何人/任何网站；需要确认时只说「有/没有」「长度 N」或只显示前 4 位。
@@ -269,7 +269,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
 · 走到了旧的 BigModel / open.bigmodel.cn 按量通道：这条会扣付费余额，立刻停止并告诉我。
 
 
-- 在控制台「ZCode 管理 → 反向代理」点「测试上游连通」，应显示「上游连通正常」。
+- 在控制台「zcode → 反向代理」点「测试上游连通」，应显示「上游连通正常」。
 - 用 OpenAI 兼容方式发一次最小请求（max_tokens 不超过 16），base_url 用页面上显示的地址，api_key 用页面上的 Key（从页面复制，不要打印出来），model 用页面列出的免费模型之一。成功就把回复的第一句和用量告诉我。
 
 用 5 行以内总结：问题出在哪、改了哪些文件（只写文件名）、现在是否已通、还需要我做什么。`,
@@ -282,7 +282,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
     steps: [
       {
         title: '先分清两页设置',
-        desc: '和 WorkBuddy 本体相关的设置（运行状态重启、每日签到与成长中心、凭据维护、数据/安装目录、备份恢复）在「WorkBuddy 管理 → WorkBuddy 设置」；本页只留通用项。',
+        desc: '和 WorkBuddy 本体相关的设置（运行状态重启、每日签到与成长中心、凭据维护、数据/安装目录、备份恢复）在「workbyddy → WorkBuddy 设置」；本页只留通用项。',
       },
       {
         title: '网络代理',
@@ -304,7 +304,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
   },
 
   loomy: {
-    title: 'Loomy 管理使用指南',
+    title: 'loomy 使用指南',
     subtitle: '把本机 Loomy 登录态的每日赠送积分，以 OpenAI 协议给其他 agent 用',
     steps: [
       {
@@ -338,7 +338,7 @@ export const GUIDES: Record<GuideKey, Guide> = {
     steps: [
       {
         title: '先弄清分工',
-        desc: 'WorkBuddy 账号的领取在「WorkBuddy 管理 → WorkBuddy 设置」（官方接口 + 成长中心）；本页管的是其他平台：网页版（MiniMax）由内置浏览器代为操作，桌面版（豆包、Trae、Qoder）会临时接管客户端完成点击。登录即送、无法攒库存的平台（哩布哩布、吐司、PixVerse、Vidu、智谱清言等）在「羊毛情报」里。',
+        desc: 'WorkBuddy 账号的领取在「workbyddy → WorkBuddy 设置」（官方接口 + 成长中心）；本页管的是其他平台：网页版（MiniMax）由内置浏览器代为操作，桌面版（豆包、Trae、Qoder）会临时接管客户端完成点击。登录即送、无法攒库存的平台（哩布哩布、吐司、PixVerse、Vidu、智谱清言等）在「羊毛情报」里。',
       },
       {
         title: '网页版平台先登录一次',

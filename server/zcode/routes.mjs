@@ -1,5 +1,5 @@
 /**
- * ZCode管理 全部路由注册（对齐 WorkBuddy管理 的四个子功能）：
+ * ZCode管理 全部路由注册（对齐 workbyddy 的四个子功能）：
  * - GET  /api/zcode/state         账号库 + 当前登录态 + ZCode 进程状态
  * - POST /api/zcode/switch        切换账号（内部先停 ZCode 进程）
  * - POST /api/zcode/import        导入当前登录态为账号

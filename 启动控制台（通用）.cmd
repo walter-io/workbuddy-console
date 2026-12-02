@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title WorkBuddy 控制台
+title Token控制台
 cd /d "%~dp0"
 
 rem 屏蔽 WorkBuddy 注入的文件 shim（genie-safe-delete 会把 ~/.wb-switch 的覆盖写
@@ -51,4 +51,4 @@ if not exist "node_modules" (
 
 rem 服务启动后会自己打开浏览器（server/index.mjs 的 onListening），这里不再重复 start。
 rem 末尾的 || pause 是关键：面板开局失败时窗口停住，能看到真实报错而不是一闪而过。
-start "WorkBuddy 控制台服务" /d "%~dp0" cmd /c ""%NODE_EXE%" server\index.mjs || (echo. & echo 启动失败：请复制上方报错发出来 & pause)
+start "Token控制台服务" /d "%~dp0" cmd /c ""%NODE_EXE%" server\index.mjs || (echo. & echo 启动失败：请复制上方报错发出来 & pause)

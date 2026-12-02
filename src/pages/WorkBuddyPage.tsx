@@ -6,7 +6,7 @@ import ProxyPage from './ProxyPage';
 import WorkBuddySettingsPage from './WorkBuddySettingsPage';
 
 /**
- * WorkBuddy 管理页：把五件 WorkBuddy 专属的事合并到一个入口。
+ * workbyddy 页：把五件 WorkBuddy 专属的事合并到一个入口。
  *
  * 控制台正在变成多平台工具（免费模型、全网签到都是跨平台的），WorkBuddy
  * 专属的功能收拢到一起，顶层导航才分得清「管 WorkBuddy」还是「管其他平台」。

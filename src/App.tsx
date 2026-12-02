@@ -34,10 +34,10 @@ const WB_TABS: WorkBuddyTab[] = ['accounts', 'stats', 'credits', 'proxy'];
 const ZC_TABS: ZCodeTab[] = ['accounts', 'stats', 'quota', 'proxy', 'zsettings'];
 
 const TABS = [
-  { id: 'workbuddy', label: 'WorkBuddy 管理', desc: '账号切换 · Token/积分统计 · 反向代理 · WorkBuddy 设置', icon: IconUsers },
-  { id: 'doubao', label: '豆包管理', desc: '豆包每日签到 · 积分/连续天数 · 领取记录 · 客户端管理', icon: IconSparkles },
-  { id: 'loomy', label: 'Loomy 管理', desc: 'Loomy 反向代理 · 免费积分 · 请求日志', icon: IconBox },
-  { id: 'zcode', label: 'ZCode 管理', desc: '账号切换 · Token/额度统计 · 反向代理 · ZCode 设置', icon: IconLayers },
+  { id: 'workbuddy', label: 'workbyddy', desc: '账号切换 · Token/积分统计 · 反向代理 · WorkBuddy 设置', icon: IconUsers },
+  { id: 'doubao', label: '豆包', desc: '豆包每日签到 · 积分/连续天数 · 领取记录 · 客户端管理', icon: IconSparkles },
+  { id: 'loomy', label: 'loomy', desc: 'Loomy 反向代理 · 免费积分 · 请求日志', icon: IconBox },
+  { id: 'zcode', label: 'zcode', desc: '账号切换 · Token/额度统计 · 反向代理 · ZCode 设置', icon: IconLayers },
   { id: 'platform', label: '免费模型', desc: '免费模型 · 平台额度 · API Keys', icon: IconGrid },
   { id: 'netcheckin', label: '全网签到', desc: '其他 AI 平台的每日福利交给控制台代领', icon: IconZap },
   { id: 'settings', label: '设置', desc: '网络代理 · 全网签到自动领取 · 通知历史 · 界面错误日志 · 关于', icon: IconSettings },
@@ -56,7 +56,7 @@ const LEGACY_TABS: Record<string, { tab: TabId; platform: PlatformTab; wb: WorkB
   credits: { tab: 'workbuddy', platform: 'models', wb: 'credits', zc: 'accounts' },
 };
 
-/** 解析当前地址栏 hash → 页签（含子页签，如 #workbuddy/stats）；无法识别时回落到 WorkBuddy 管理 */
+/** 解析当前地址栏 hash → 页签（含子页签，如 #workbuddy/stats）；无法识别时回落到 workbyddy */
 function resolveHash(): { tab: TabId; platform: PlatformTab; wb: WorkBuddyTab; zc: ZCodeTab } {
   const h = location.hash.replace('#', '').replace(/^\/+/, '');
   if (LEGACY_TABS[h]) return LEGACY_TABS[h];
@@ -121,7 +121,7 @@ function VersionFooter() {
     <div className="space-y-1.5 border-t border-zinc-100 pt-2.5">
       {/* 第一行：产品名 + 当前版本。两个字段一行刚好，不会被升级按钮挤到换行 */}
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[10px] font-medium tracking-wide text-zinc-300">workbuddy控制台</span>
+        <span className="min-w-0 truncate text-[10px] font-medium tracking-wide text-zinc-300">Token控制台</span>
         <span className="shrink-0 text-[10px] tabular-nums text-zinc-300">{info ? `v${info.current}` : ''}</span>
       </div>
       {/* 第二行：升级按钮独立成通栏胶囊，宽度再窄也不与版本号打架 */}
@@ -139,7 +139,7 @@ function VersionFooter() {
   );
 }
 
-/** 顶栏：当前登录的 WorkBuddy 账号（60s 轮询），点击进「WorkBuddy 管理 → 账号切换」 */
+/** 顶栏：当前登录的 WorkBuddy 账号（60s 轮询），点击进「workbyddy → 账号切换」 */
 function CurrentAccountChip({ onClick }: { onClick: () => void }) {
   const [data, setData] = useState<AccountsResponse | null>(null);
 
@@ -154,7 +154,7 @@ function CurrentAccountChip({ onClick }: { onClick: () => void }) {
   const cur = data.current;
   if (!cur?.exists) {
     return (
-      <button onClick={onClick} title="未检测到 WorkBuddy 登录态，点击前往「WorkBuddy 管理 → 账号切换」">
+      <button onClick={onClick} title="未检测到 WorkBuddy 登录态，点击前往「workbyddy → 账号切换」">
         <Badge color="amber" dot>
           未登录
         </Badge>
@@ -215,7 +215,7 @@ function ServiceBanner() {
           {' '}
           —— 界面数据无法刷新。{' '}
           {isDesktop ? (
-            <>请从系统托盘图标右键「退出」后重新打开 workbuddy控制台；若仍无法恢复，请重启应用。</>
+            <>请从系统托盘图标右键「退出」后重新打开 Token控制台；若仍无法恢复，请重启应用。</>
           ) : (
             <>
               请在项目目录执行 <span className="font-mono text-xs bg-white/70 rounded px-1 py-0.5">npm start</span> 启动服务，或直接运行{' '}
@@ -286,7 +286,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(initial.tab);
   // 平台页子页签：由 App 持有，顶栏入口（如 OpenRouter 额度徽标）才能直接跳到指定子页签
   const [platformTab, setPlatformTab] = useState<PlatformTab>(initial.platform);
-  // WorkBuddy 管理页子页签：同理，顶栏账号徽标要能直接跳到「账号切换」
+  // workbyddy 页子页签：同理，顶栏账号徽标要能直接跳到「账号切换」
   const [wbTab, setWbTab] = useState<WorkBuddyTab>(initial.wb);
   const [zcTab, setZcTab] = useState<ZCodeTab>(initial.zc);
   // 访问过的页签保持挂载（仅隐藏），切换不重新加载数据、不丢筛选状态
@@ -319,7 +319,7 @@ export default function App() {
     go('platform');
   };
 
-  /** 跳到 WorkBuddy 管理页的指定子页签（账号切换 / Token 统计 / 积分统计 / 反向代理） */
+  /** 跳到 workbyddy 页的指定子页签（账号切换 / Token 统计 / 积分统计 / 反向代理） */
   const goWorkBuddy = (sub: WorkBuddyTab) => {
     setWbTab(sub);
     go('workbuddy', sub);
@@ -329,7 +329,7 @@ export default function App() {
 
   /**
    * 当前该显示哪份使用指南。
-   * 「免费模型」与「WorkBuddy 管理」都是一个入口多个子页签，按各自的子页签细分，
+   * 「免费模型」与「workbyddy」都是一个入口多个子页签，按各自的子页签细分，
    * 其余页面按 tab 一一对应；WorkBuddy 设置沿用设置页的指南。
    */
   const currentGuide: GuideKey =
@@ -354,7 +354,7 @@ export default function App() {
                 <IconShield className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-zinc-900 leading-tight">workbuddy控制台</div>
+                <div className="font-semibold text-zinc-900 leading-tight">Token控制台</div>
                 <div className="text-[11px] text-zinc-400 leading-tight">账号 · 模型 · 用量 · 签到</div>
               </div>
             </div>

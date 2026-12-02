@@ -71,7 +71,7 @@ const REFRESH_REASON_TEXT: Record<string, string> = {
  * WorkBuddy 专属设置：运行状态与重启、每日签到与成长中心、账号凭据维护、
  * 数据/安装目录、权限自检、登录态备份恢复。
  *
- * 从「设置」页拆出来收进 WorkBuddy 管理——控制台是多平台工具后，这些只和
+ * 从「设置」页拆出来收进 workbyddy——控制台是多平台工具后，这些只和
  * WorkBuddy 有关的项目跟着 WorkBuddy 走；「设置」页只留通用项。
  * 各区块的状态与加载逻辑自成一组，与「设置」页互不耦合（两边各自拉取
  * /api/settings，改的是同一个文件的不同字段，互不干扰）。
@@ -701,7 +701,7 @@ export default function WorkBuddySettingsPage() {
           {!refreshInfo ? (
             <div className="py-3 text-sm text-zinc-400">正在读取账号凭据状态…</div>
           ) : !refreshInfo.accounts.length ? (
-            <div className="py-3 text-sm text-zinc-400">账号库为空。先在「WorkBuddy 管理 → 账号切换」里导入账号。</div>
+            <div className="py-3 text-sm text-zinc-400">账号库为空。先在「workbyddy → 账号切换」里导入账号。</div>
           ) : (
             <ul className="-mx-4 divide-y divide-zinc-100">
               {refreshInfo.accounts.map((a) => (

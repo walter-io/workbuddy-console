@@ -1,11 +1,11 @@
 /**
  * 全网签到页：把 WorkBuddy 以外的 AI 平台每日福利收进控制台统一代领。
  *
- * 分工：WorkBuddy 账号自己的领取在「WorkBuddy 管理 → WorkBuddy 设置」（官方
+ * 分工：WorkBuddy 账号自己的领取在「workbyddy → WorkBuddy 设置」（官方
  * 接口 + 成长中心）；这里管第三方平台——网页类用内置浏览器代操作，桌面类
  * 通过调试端口临时接管客户端。
  *
- * 版式（2026-11-05 二次改版，对齐「WorkBuddy 管理」的交互）：
+ * 版式（2026-11-05 二次改版，对齐「workbyddy」的交互）：
  * - **页签视图（默认）**：顶部一排平台页签（总览 + 每平台一个 + 羊毛情报压轴），
  *   点页签切平台，每个平台的详情独立成页（积分、14 天矩阵、该平台全部记录）；
  * - **列表视图**：原来的「领取清单」一行一条；
@@ -832,7 +832,7 @@ export default function NetCheckinPage() {
 
   return (
     <div className="space-y-6">
-      {/* 顶部工具卡：视图切换 + 页签条 + 全局操作（对齐 WorkBuddy 管理的顶栏） */}
+      {/* 顶部工具卡：视图切换 + 页签条 + 全局操作（对齐 workbyddy 的顶栏） */}
       <Card className="p-3.5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <Segmented<ViewMode>
           value={view}

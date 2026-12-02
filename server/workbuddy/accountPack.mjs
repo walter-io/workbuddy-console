@@ -84,7 +84,7 @@ export async function exportAccountPack({ includeConfig = true } = {}) {
   const file = path.join(outDir, `wb-account-pack-${stamp}.tar.gz`);
 
   const readme = [
-    'WorkBuddy 控制台账号包',
+    'Token控制台账号包',
     `导出时间：${data.exportedAt}（来自 ${data.host}）`,
     `账号数：${accounts.length}${data.config ? '（含控制台设置与签到配置）' : '（仅账号凭据）'}`,
     '',
@@ -93,7 +93,7 @@ export async function exportAccountPack({ includeConfig = true } = {}) {
     '⚠️ 重要：refresh_token 是轮换式的——目标机器刷新过一次后，源机器上的同账号凭据立即作废。',
     '   导入并验证成功后，请停用源机器控制台的自动任务（自动签到 / 凭据巡检），避免两边抢刷新互相踢掉登录。',
     '',
-    '导入后：在目标机器的「WorkBuddy 管理」里切换一次账号，凭据即写入该机器的 WorkBuddy 登录态文件。',
+    '导入后：在目标机器的「workbyddy」里切换一次账号，凭据即写入该机器的 WorkBuddy 登录态文件。',
   ].join('\n');
 
   const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-pack-'));
@@ -131,7 +131,7 @@ async function readPack(file) {
     const dataPath = path.join(tmpDir, 'account-pack.json');
     const data = readJsonSafe(dataPath);
     if (!data || !Array.isArray(data.accounts)) throw new Error('包内数据损坏（account-pack.json 解析失败）');
-    if (data.tool !== 'workbuddy-console') throw new Error('包不是由 workbuddy 控制台导出的');
+    if (data.tool !== 'workbuddy-console') throw new Error('包不是由 Token控制台导出的');
     return data;
   } finally {
     fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => null);

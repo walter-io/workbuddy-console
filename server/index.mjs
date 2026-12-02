@@ -2201,7 +2201,7 @@ app.get(/^\/(?!api\/).*/, (req, res) => {
 
 const onListening = () => {
   const url = `http://127.0.0.1:${PORT}`;
-  console.log(`workbuddy控制台已启动: ${url}`);
+  console.log(`Token控制台已启动: ${url}`);
   // 后台预热统计缓存：冷扫描要遍历全部会话日志（几十秒），
   // 启动后先算一遍，用户点「统计」时直接命中缓存，不再等。
   setTimeout(() => {

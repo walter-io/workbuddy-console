@@ -460,7 +460,7 @@ export default function SettingsPage() {
       </PageSection>
 
       {/* 关于 */}
-      <PageSection icon={<IconShield />} title="关于 workbuddy控制台">
+      <PageSection icon={<IconShield />} title="关于 Token控制台">
         <Card className="p-5 text-xs text-zinc-400 leading-relaxed space-y-1.5">
           <div className="flex items-center gap-2">
             <div className="font-medium text-zinc-600 text-sm">WorkBuddy 一体化管理工具</div>

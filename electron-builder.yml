@@ -43,7 +43,7 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: workbuddy控制台
+  shortcutName: Token控制台
   # 安装完成后不立即启动：控制台会驻留后台，交给用户自己挑时机打开
   runAfterFinish: true
   installerIcon: build/icon.ico

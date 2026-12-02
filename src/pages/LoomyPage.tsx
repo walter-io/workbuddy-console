@@ -259,7 +259,7 @@ function LoomyCheckinSection() {
       )}
 
       <Note tone="amber" title="关于两个入口">
-        「Loomy 管理」是独立菜单，「全网签到 → 讯飞 Loomy 页签」是原入口，两者读同一份状态、同一份执行记录。
+        「loomy」是独立菜单，「全网签到 → 讯飞 Loomy 页签」是原入口，两者读同一份状态、同一份执行记录。
       </Note>
     </div>
   );

@@ -515,7 +515,7 @@ export default function ProxyPage() {
         }
       >
         {data.accounts.length === 0 ? (
-          <EmptyState icon={<IconKey />} title="账号库里还没有账号" desc="请先到「WorkBuddy 管理 → 账号切换」扫码添加或导入本机登录态" />
+          <EmptyState icon={<IconKey />} title="账号库里还没有账号" desc="请先到「workbyddy → 账号切换」扫码添加或导入本机登录态" />
         ) : (
           <Card className="divide-y divide-zinc-100">
             {data.accounts.map((a) => (
@@ -691,7 +691,7 @@ export default function ProxyPage() {
                 ? '请在上方「参与轮换的账号」里至少勾选一个账号。'
                 : usableCount > 0
                   ? '可用的账号只有桌面端当前登录的那个——该账号不参与代理出站（避免同一账号被上游风控连坐官方客户端）。请先切换客户端登录账号，或再导入一个账号。'
-                  : '账号库里没有可用于出站请求的账号（需要扫码登录导入的明文凭据），请先到「WorkBuddy 管理 → 账号切换」添加。'}
+                  : '账号库里没有可用于出站请求的账号（需要扫码登录导入的明文凭据），请先到「workbyddy → 账号切换」添加。'}
             </Note>
           </div>
         )}

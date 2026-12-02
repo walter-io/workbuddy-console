@@ -68,7 +68,7 @@ export const KNOWN_CLIENT_PATHS = {
  * 网页类在后（需要启动内置浏览器，放后面缩短浏览器在线时间）。
  * 执行按这里的数组顺序；页面展示按类别分组排序（模型 → 编程 → 视频 → 美术），开关状态不影响排序。
  *
- * WorkBuddy 本身不在清单里——它账号级的每日领取由「WorkBuddy 管理 → WorkBuddy 设置」
+ * WorkBuddy 本身不在清单里——它账号级的每日领取由「workbyddy → WorkBuddy 设置」
  * 的每日签到负责（走官方接口 + 成长中心，能力更全），这里再做一个只会重复请求。
  */
 export const BUILTIN_PLATFORMS = [
