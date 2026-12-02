@@ -524,6 +524,10 @@ export default function SettingsPage() {
             <span>隐私：API Key、账号凭据与统计数据均只保存在本机，不经过任何第三方服务器；界面访问仅限 127.0.0.1。</span>
           </div>
           <div className="text-zinc-300">备份与账号库与 workbuddy-switch 共用 ~/.wb-switch，可同时安装、随时切换。</div>
+          <div className="text-zinc-300">
+            数据目录：平台 Key <span className="font-mono">~/.free-token</span> · 模型配置{' '}
+            <span className="font-mono">~/.workbuddy/models.json</span>。
+          </div>
         </Card>
       </PageSection>
     </div>

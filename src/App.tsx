@@ -5,7 +5,6 @@ import {
   Card,
   ConfirmProvider,
   IconBox,
-  IconDownload,
   IconGrid,
   IconLayers,
   IconRefresh,
@@ -18,11 +17,10 @@ import {
   ToastProvider,
 } from './components/ui';
 import { get } from './lib/api';
-import { onUpdateChecked } from './lib/appUpdate';
 import PageGuide from './components/PageGuide';
 import ThanksDock from './components/ThanksDock';
 import { GUIDES, type GuideKey } from './lib/guides';
-import type { AccountsResponse, AppUpdateInfo, LoadedInfo } from './lib/types';
+import type { AccountsResponse, LoadedInfo } from './lib/types';
 import SettingsPage from './pages/SettingsPage';
 import PlatformPage, { type PlatformTab } from './pages/PlatformPage';
 import WorkBuddyPage, { type WorkBuddyTab } from './pages/WorkBuddyPage';
@@ -78,66 +76,6 @@ function resolveHash(): { tab: TabId; platform: PlatformTab; wb: WorkBuddyTab; z
 
 function currentTab(): TabId {
   return resolveHash().tab;
-}
-
-/**
- * 左下角：版本号 + 有新版时的升级按钮。
- *
- * 只有远端版本**严格新于**本机时才出现按钮——本机开发版常常领先于已发布的 tag，
- * 按"版本号不相等即有更新"判断会把用户引向一次**降级**安装。版本号本身也取自服务端
- * （package.json），不再在前端硬编码，省掉"发版忘了改这里"的老问题。
- */
-function VersionFooter() {
-  const [info, setInfo] = useState<AppUpdateInfo | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      get<AppUpdateInfo>('/api/app/update')
-        .then((r) => {
-          if (alive) setInfo(r);
-        })
-        .catch(() => {
-          /* 检查失败只影响按钮显示，不该在界面上报错 */
-        });
-    load();
-    // 定时复查：服务端每小时主动刷新一次远端版本（见 server/index.mjs 的版本自检巡检），
-    // 这里每 10 分钟取一次缓存结果即可——让升级按钮**不重启也能出现**。
-    // 原先只在挂载时查一次，常年不关的控制台永远看不到新版本（2026-10-18 用户反馈）。
-    const timer = setInterval(load, 10 * 60_000);
-    // 设置页点「检查更新」会强制打一次接口，结果通过事件立刻同步过来——
-    // 不然用户刚在设置页看到「发现新版本」，左下角却要等最多 10 分钟才长出按钮。
-    const off = onUpdateChecked((r) => {
-      if (alive) setInfo(r);
-    });
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      off();
-    };
-  }, []);
-
-  const target = info?.downloadUrl || info?.releaseUrl || '';
-  return (
-    <div className="space-y-1.5 border-t border-zinc-100 pt-2.5">
-      {/* 第一行：产品名 + 当前版本。两个字段一行刚好，不会被升级按钮挤到换行 */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[10px] font-medium tracking-wide text-zinc-300">Token控制台</span>
-        <span className="shrink-0 text-[10px] tabular-nums text-zinc-300">{info ? `v${info.current}` : ''}</span>
-      </div>
-      {/* 第二行：升级按钮独立成通栏胶囊，宽度再窄也不与版本号打架 */}
-      {info?.hasUpdate && target && (
-        <button
-          onClick={() => window.open(target, '_blank', 'noopener')}
-          title={`发现新版本 v${info.latest}${info.assetName ? `（${info.assetName}）` : ''}，点击前往下载`}
-          className="flex h-5 w-full items-center justify-center gap-1 rounded-full bg-indigo-600 text-[10px] font-medium text-white transition-colors hover:bg-indigo-500"
-        >
-          <IconDownload className="h-3 w-3 shrink-0" />
-          <span className="whitespace-nowrap">升级</span>
-        </button>
-      )}
-    </div>
-  );
 }
 
 /** 顶栏：当前登录的 WorkBuddy 账号（60s 轮询），点击进「workbyddy → 账号切换」 */
@@ -380,19 +318,10 @@ export default function App() {
               })}
             </nav>
 
-            {/* 开发者感谢：按界面标注放在侧栏下方空白，紧贴状态信息上方，所有页面常驻 */}
-            <div className="mt-auto px-3.5 pt-2 pb-3">
+            {/* 开发者感谢：按界面标注留在侧栏下半部空白，所有页面常驻。
+                底部状态/版本信息已迁往「设置 → 关于」，这里不再重复；pb-40 用于保持标注高度。 */}
+            <div className="mt-auto px-3.5 pt-2 pb-40">
               <ThanksDock />
-            </div>
-
-            <div className="px-3.5 pb-4 space-y-2.5">
-              <WorkBuddyStatus onClick={() => goPlatform('models')} />
-              <div className="text-[11px] text-zinc-400 leading-relaxed">
-                数据仅存本机：平台 Key 保存在 <span className="font-mono">~/.free-token</span>，账号保存在{' '}
-                <span className="font-mono">~/.wb-switch</span>，模型写入{' '}
-                <span className="font-mono">~/.workbuddy/models.json</span>
-              </div>
-              <VersionFooter />
             </div>
           </aside>
 
