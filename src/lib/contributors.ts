@@ -15,6 +15,12 @@ export type Contributor = {
 
 export const CONTRIBUTORS: Contributor[] = [
   {
+    name: '阿川',
+    homepage: 'https://www.douyin.com/user/self?from_tab_name=main&showSubTab=video&showTab=post',
+    site: '抖音主页',
+    initial: '阿',
+  },
+  {
     name: '庞宇小站网络',
     homepage: 'https://github.com/liupangyu',
     site: 'github.com/liupangyu',
@@ -23,7 +29,7 @@ export const CONTRIBUTORS: Contributor[] = [
   },
   {
     name: 'lucid',
-    homepage: 'https://www.douyin.com/user/self?from_tab_name=main&showSubTab=video&showTab=post',
+    homepage: 'https://www.douyin.com/user/MS4wLjABAAAAUPe2w_3SMwdUn6YFpTafDFxaZsLZWzxc?from_tab_name=main&is_search=1&list_name=follow&nt=0',
     site: '抖音主页',
     initial: 'L',
   },
