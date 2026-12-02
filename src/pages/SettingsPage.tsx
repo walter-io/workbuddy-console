@@ -12,6 +12,7 @@ import {
   IconShield,
   IconSliders,
   IconTrash,
+  IconUsers,
   IconWarning,
   IconZap,
   PageSection,
@@ -27,6 +28,89 @@ import { fmtDateTime } from '../lib/format';
 import { NOTIFICATION_MAX, clearNotifications, readNotifications, type NotificationItem } from '../lib/notify';
 import { ERROR_MAX, clearErrors, readErrors, type ErrorItem } from '../lib/errlog';
 import { Row } from './settings-shared';
+
+/**
+ * 开发者感谢名单。
+ *
+ * 新增一位只需往数组里加一条：头像放 public/avatars/（务必先压到 64px 级 WebP，
+ * 这里只放一张不到 1KB 的图，别把几百 KB 的原图塞进安装包）；没有头像就留空，
+ * 用 initial 生成文字占位，不额外占用资源。头像与姓名整块都是链接，点哪都能跳主页。
+ */
+type Contributor = {
+  name: string;
+  homepage: string;
+  site: string;
+  initial: string;
+  avatar?: string;
+};
+
+const CONTRIBUTORS: Contributor[] = [
+  {
+    name: '庞宇小站网络',
+    homepage: 'https://github.com/liupangyu',
+    site: 'github.com/liupangyu',
+    initial: '庞',
+    avatar: '/avatars/pangyu.webp',
+  },
+  {
+    name: 'lucid',
+    homepage: 'https://www.douyin.com/user/self?from_tab_name=main&showSubTab=video&showTab=post',
+    site: '抖音主页',
+    initial: 'L',
+  },
+];
+
+function ThanksSection() {
+  return (
+    <PageSection
+      icon={<IconUsers />}
+      title="开发者感谢"
+      desc="感谢这些朋友的帮助与反馈，点开头像或名字可以访问他们的主页"
+      count={`${CONTRIBUTORS.length} 位`}
+    >
+      <Card className="p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {CONTRIBUTORS.map((c) => (
+            <a
+              key={c.name}
+              href={c.homepage}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={`访问 ${c.name} 的主页：${c.homepage}`}
+              className="group flex min-w-0 items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3 transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            >
+              {c.avatar ? (
+                <img
+                  src={c.avatar}
+                  alt={`${c.name} 的头像`}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-zinc-200"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-lg font-semibold text-indigo-600 ring-1 ring-indigo-200"
+                >
+                  {c.initial}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-zinc-800 group-hover:text-indigo-700">{c.name}</span>
+                <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-400">
+                  <IconExternalLink className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{c.site}</span>
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </Card>
+    </PageSection>
+  );
+}
 
 /**
  * 全网签到（其他平台福利代领）的自动领取设置。
@@ -527,6 +611,9 @@ export default function SettingsPage() {
           <div className="text-zinc-300">备份与账号库与 workbuddy-switch 共用 ~/.wb-switch，可同时安装、随时切换。</div>
         </Card>
       </PageSection>
+
+      {/* 开发者感谢：名单在文件顶部 CONTRIBUTORS，加人只改数组 */}
+      <ThanksSection />
     </div>
   );
 }
