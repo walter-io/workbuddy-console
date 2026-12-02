@@ -21,16 +21,16 @@ export const CONTRIBUTORS: Contributor[] = [
     initial: '阿',
   },
   {
+    name: 'lucid',
+    homepage: 'https://www.douyin.com/user/MS4wLjABAAAAUPe2w_3SMwdUn6YFpTafDFxaZsLZWzxcGeidBh27Xrc',
+    site: '抖音主页',
+    initial: 'L',
+  },
+  {
     name: '庞宇小站网络',
     homepage: 'https://github.com/liupangyu',
     site: 'github.com/liupangyu',
     initial: '庞',
     avatar: '/avatars/pangyu.webp',
-  },
-  {
-    name: 'lucid',
-    homepage: 'https://www.douyin.com/user/MS4wLjABAAAAUPe2w_3SMwdUn6YFpTafDFxaZsLZWzxc?from_tab_name=main&is_search=1&list_name=follow&nt=0',
-    site: '抖音主页',
-    initial: 'L',
   },
 ];
