@@ -380,7 +380,12 @@ export default function App() {
               })}
             </nav>
 
-            <div className="mt-auto px-3.5 py-4 space-y-2.5">
+            {/* 开发者感谢：按界面标注放在侧栏下方空白，紧贴状态信息上方，所有页面常驻 */}
+            <div className="mt-auto px-3.5 pt-2 pb-3">
+              <ThanksDock />
+            </div>
+
+            <div className="px-3.5 pb-4 space-y-2.5">
               <WorkBuddyStatus onClick={() => goPlatform('models')} />
               <div className="text-[11px] text-zinc-400 leading-relaxed">
                 数据仅存本机：平台 Key 保存在 <span className="font-mono">~/.free-token</span>，账号保存在{' '}
@@ -443,8 +448,6 @@ export default function App() {
               </div>
             </main>
           </div>
-          {/* 右下角常驻：所有页面都能看到的「开发者感谢」小挂件 */}
-          <ThanksDock />
         </div>
       </ConfirmProvider>
     </ToastProvider>

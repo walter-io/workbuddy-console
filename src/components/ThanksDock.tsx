@@ -1,10 +1,11 @@
 import { CONTRIBUTORS } from '../lib/contributors';
 
 /**
- * 右下角常驻的「开发者感谢」挂件。
+ * 侧栏常驻的「开发者感谢」小块。
  *
- * 原先是设置页最底部的一个 PageSection，要一路滚到底才看得到；现在固定在视口
- * 右下角，所有页面常驻可见。按界面要求只保留「小头像（无头像用首字母）+ 名称」，
+ * 按界面截图标注放在左侧栏下方空白、紧挨状态信息上方（不是右下角悬浮）。
+ * 侧栏本身是白底，因此这里不再套悬浮卡片／阴影／描边，只是两行紧凑列表，
+ * 融进侧栏；所有页面常驻可见。按界面要求只保留「小头像（无头像用首字母）+ 名称」，
  * 去掉大卡片、域名与说明文字；区块名称仍叫「开发者感谢」，通过 aria-label / title
  * 提供，不额外占用视觉空间。名单加人只改 src/lib/contributors.ts。
  */
@@ -14,7 +15,7 @@ export default function ThanksDock() {
       role="group"
       aria-label="开发者感谢"
       title="开发者感谢 · 点击头像或姓名访问主页"
-      className="fixed bottom-3 right-3 z-40 flex flex-col gap-0.5 rounded-2xl border border-indigo-100/80 bg-white/90 p-1 shadow-md shadow-zinc-900/10 ring-1 ring-zinc-900/5 backdrop-blur-sm"
+      className="flex flex-col gap-0.5"
     >
       {CONTRIBUTORS.map((c) => (
         <a
@@ -43,7 +44,7 @@ export default function ThanksDock() {
               {c.initial}
             </span>
           )}
-          <span className="whitespace-nowrap text-[11px] leading-none text-zinc-500 transition-colors group-hover:text-indigo-700">
+          <span className="whitespace-nowrap text-[11px] leading-none text-zinc-600 transition-colors group-hover:text-indigo-700">
             {c.name}
           </span>
         </a>
