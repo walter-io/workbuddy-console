@@ -1,13 +1,11 @@
 import { CONTRIBUTORS } from '../lib/contributors';
 
 /**
- * 侧栏常驻的「开发者感谢」小块。
+ * 侧栏底部常驻的「联合开发者」小块。
  *
- * 按界面截图标注放在左侧栏下方空白、紧挨状态信息上方（不是右下角悬浮）。
- * 侧栏本身是白底，因此这里不再套悬浮卡片／阴影／描边，只是两行紧凑列表，
- * 融进侧栏；所有页面常驻可见。按界面要求只保留「小头像（无头像用首字母）+ 名称」，
- * 去掉大卡片、域名与说明文字；区块名称仍叫「开发者感谢」，通过 aria-label / title
- * 提供，不额外占用视觉空间。名单加人只改 src/lib/contributors.ts。
+ * 融进左侧栏、不套悬浮卡片/阴影；所有页面常驻可见。可见标题为「联合开发者」，
+ * 下面每行是「小头像（无头像用首字母）+ 名称」；aria-label / title 仍保留
+ * 「开发者感谢」作为语义标识与定位锚点。名单加人只改 src/lib/contributors.ts。
  */
 export default function ThanksDock() {
   return (
@@ -18,7 +16,7 @@ export default function ThanksDock() {
       className="flex flex-col gap-0.5"
     >
       <div className="px-1.5 pb-0.5 text-[11px] font-medium tracking-wide text-zinc-400">
-        特别感谢
+        联合开发者
       </div>
       {CONTRIBUTORS.map((c) => (
         <a
