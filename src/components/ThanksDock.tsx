@@ -18,6 +18,9 @@ export default function ThanksDock() {
       <div className="px-1.5 pb-0.5 text-[11px] font-medium tracking-wide text-zinc-400">
         联合开发者
       </div>
+      <div className="px-1.5 pb-0.5 text-[10px] leading-none text-zinc-400/80">
+        排名不分先后
+      </div>
       {CONTRIBUTORS.map((c) => (
         <a
           key={c.name}
