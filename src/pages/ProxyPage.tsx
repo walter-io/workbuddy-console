@@ -13,7 +13,6 @@ import {
   IconKey,
   IconLoader,
   IconRefresh,
-  IconShield,
   IconSwitch,
   IconWarning,
   IconZap,
@@ -29,6 +28,7 @@ import { get, post, put, TIMEOUT } from '../lib/api';
 import { fmtDateTime, fmtNumber, fmtRelative } from '../lib/format';
 import { explainUpstreamError } from '../lib/proxyHelp';
 import { BanRiskGuide } from '../components/BanRiskGuide';
+import { OfficialTemplateSection } from '../components/OfficialTemplateSection';
 import type {
   ProxyOfficialHeaderMode,
   ProxyOfficialOptions,
@@ -840,19 +840,12 @@ export default function ProxyPage() {
       </PageSection>
 
       {/* 官方客户端请求模板（5.12.1 实测抓包） */}
-      <PageSection
-        icon={<IconShield />}
-        title="官方客户端请求模板"
-        count={template ? `v${template.client.version}` : undefined}
+      <OfficialTemplateSection
+        template={template}
         desc="出站请求头 / 请求体 / 用户消息包装按官方客户端对齐；开关保存后下一次出站立即生效"
-        actions={
-          template ? <CopyButton text={JSON.stringify(template, null, 2)} label="复制模板 JSON" /> : undefined
-        }
-      >
-        {!template ? (
-          <Card className="p-4 text-sm text-zinc-400">正在读取模板…</Card>
-        ) : (
-          <div className="space-y-4">
+        actions={template ? <CopyButton text={JSON.stringify(template, null, 2)} label="复制模板 JSON" /> : undefined}
+        controls={
+          template ? (
             <Card className="space-y-4 p-4">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -876,137 +869,26 @@ export default function ProxyPage() {
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-zinc-800">补请求体默认值</div>
                     <div className="mt-0.5 text-[11px] leading-4 text-zinc-400">
-                      stream_options.include_usage / max_tokens {template.tokenBudget.main} / reasoning_effort=high /
-                      enable_thinking=true；客户端显式给了的一律不覆盖
+                      stream_options.include_usage / max_tokens / reasoning_effort / enable_thinking；客户端显式给了的一律不覆盖
                     </div>
                   </div>
-                  <Switch
-                    checked={template.options.body}
-                    onChange={(v) => void saveOfficial({ body: v })}
-                    onText="已对齐"
-                    offText="关闭"
-                  />
+                  <Switch checked={template.options.body} onChange={(v) => void saveOfficial({ body: v })} onText="已对齐" offText="关闭" />
                 </div>
                 <div className="flex items-start justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-zinc-800">用户消息包装</div>
                     <div className="mt-0.5 text-[11px] leading-4 text-zinc-400">
-                      纯文本 user 消息包成 &lt;system-reminder&gt; + &lt;current_time&gt; + &lt;user_query&gt;；tool /
-                      assistant / 多模态消息不动
+                      纯文本 user 消息包成 &lt;system-reminder&gt; + &lt;current_time&gt; + &lt;user_query&gt;；tool / assistant / 多模态消息不动
                     </div>
                   </div>
-                  <Switch
-                    checked={template.options.userTemplate}
-                    onChange={(v) => void saveOfficial({ userTemplate: v })}
-                    onText="已包装"
-                    offText="关闭"
-                  />
+                  <Switch checked={template.options.userTemplate} onChange={(v) => void saveOfficial({ userTemplate: v })} onText="已包装" offText="关闭" />
                 </div>
               </div>
-
-              <Hint>
-                头族、请求体、用户消息这三项都只影响<strong className="font-medium text-zinc-500">出站形状</strong>，
-                不动 system 正文。system 的 35 个官方段落只有骨架与长度（正文未在抓包样本里），
-                所以运行时不会伪造段落内容——生成假系统提示词会污染模型语义，也比不发更假。
-                另外：用户消息包装会按本次请求时间重写历史里的 user 消息，长对话可能降低上游 prompt
-                缓存命中；介意延迟可单独关掉这一项。
-              </Hint>
             </Card>
-
-            <Card className="p-4">
-              <details>
-                <summary className="cursor-pointer select-none text-xs font-semibold text-zinc-800">
-                  请求头清单
-                  <span className="ml-1 font-normal text-zinc-400">
-                    （{template.headerCount} 项 = 显式 {template.explicitHeaderCount} + 传输层{' '}
-                    {template.transportHeaders.length}）
-                  </span>
-                </summary>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-zinc-100 text-left text-[11px] text-zinc-400">
-                        <th className="px-2 py-1.5 font-medium">Header</th>
-                        <th className="px-2 py-1.5 font-medium">值</th>
-                        <th className="px-2 py-1.5 font-medium">说明</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {template.headers.map((h) => (
-                        <tr key={h.name} className="border-b border-zinc-50">
-                          <td className="whitespace-nowrap px-2 py-1.5 font-mono text-[11px] text-zinc-700">{h.name}</td>
-                          <td className="px-2 py-1.5 font-mono text-[11px] text-indigo-600">{h.value}</td>
-                          <td className="px-2 py-1.5 text-[11px] text-zinc-400">
-                            {h.note}
-                            {h.transport && <span className="ml-1 text-zinc-300">· HTTP 栈自动补</span>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            </Card>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card className="p-4">
-                <div className="text-xs font-semibold text-zinc-800">请求体默认值</div>
-                <div className="mt-2 space-y-1">
-                  {Object.entries(template.body.defaults).map(([k, v]) => (
-                    <div key={k} className="flex items-baseline justify-between gap-3 border-b border-zinc-50 py-1">
-                      <code className="font-mono text-[11px] text-zinc-600">{k}</code>
-                      <code className="font-mono text-[11px] text-indigo-600">{String(v)}</code>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {Object.entries(template.tokenBudget).map(([k, v]) => (
-                    <Badge key={k} color="gray">
-                      {TOKEN_LABEL[k] || k} · {v}
-                    </Badge>
-                  ))}
-                </div>
-                <Hint className="mt-3">{template.body.note}；压缩请求模板的 messages 只有 1 条、tools 为空。</Hint>
-              </Card>
-
-              <Card className="p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-zinc-800">system 段落骨架</span>
-                  <Badge color="gray">{template.system.sections.length} 段</Badge>
-                  <Badge color="gray">{fmtNumber(template.system.totalChars)} 字符</Badge>
-                </div>
-                <div className="mt-2 break-all font-mono text-[11px] text-zinc-500">{template.system.firstLine}</div>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {template.system.sections.map((s) => (
-                    <span
-                      key={s.tag}
-                      className="rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500"
-                      title={s.chars ? `实测 ${s.chars} 字符` : '抓包未单独统计长度'}
-                    >
-                      {s.tag}
-                      {s.chars ? ` · ${s.chars}` : ''}
-                    </span>
-                  ))}
-                </div>
-                <Hint className="mt-3">{template.system.note}</Hint>
-              </Card>
-            </div>
-
-            <Card className="p-4">
-              <div className="text-xs font-semibold text-zinc-800">用户消息包装</div>
-              <pre className="mt-2 overflow-x-auto rounded-xl bg-zinc-900 px-3.5 py-3 font-mono text-[11px] leading-relaxed text-zinc-100">
-                {template.userMessage.template.replace(/\\n/g, '\n')}
-              </pre>
-              <ul className="mt-2 space-y-1 text-[11px] leading-4 text-zinc-400">
-                {template.userMessage.rules.map((r) => (
-                  <li key={r}>· {r}</li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-        )}
-      </PageSection>
-
+          ) : undefined
+        }
+        fallback="正在读取模板…"
+      />
       {/* 今日用量：对账积分 / 发现失控循环 */}
       <PageSection
         icon={<IconLoader />}

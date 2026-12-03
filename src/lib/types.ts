@@ -920,29 +920,44 @@ export interface ProxyOfficialOptions {
   userTemplate: boolean;
 }
 
-/** GET /api/proxy/official-template：模板说明书（纯静态描述 + 当前生效开关） */
-export interface ProxyOfficialTemplate {
-  client: { version: string; cliVersion: string; stainlessPackageVersion: string; stainlessRuntimeVersion: string };
-  tokenBudget: {
-    main: number;
-    compact: number;
-    splitCompact: number;
-    connectivityProbe: number;
-    continuationProbe: number;
+/** 通用「官方客户端请求模板」描述：三个反代（WorkBuddy / ZCode / Loomy）共用一套展示组件 */
+export interface OfficialHeaderSpec {
+  name: string;
+  value: string;
+  note?: string;
+  /** 由 HTTP 栈自动补（host / connection / content-length） */
+  transport?: boolean;
+}
+
+export interface OfficialTemplateDescriptor {
+  id: 'workbuddy' | 'zcode' | 'loomy';
+  label: string;
+  clientVersion: string;
+  /** 一句话说明对齐程度 */
+  summary: string;
+  headers: OfficialHeaderSpec[];
+  headerNote?: string;
+  body: {
+    title?: string;
+    defaults: Array<{ key: string; value: string; note?: string }>;
+    /** 档位/快捷说明（如 max_tokens 档位） */
+    tags?: string[];
+    rules?: string[];
+    note?: string;
+    sample?: { title: string; text: string };
   };
-  transportHeaders: string[];
-  headers: Array<{ name: string; value: string; note: string; transport: boolean }>;
-  headerCount: number;
-  explicitHeaderCount: number;
-  body: { defaults: Record<string, string | number | boolean>; note: string };
-  userMessage: { template: string; rules: string[] };
-  system: {
-    totalChars: number;
-    firstLine: string;
-    sections: Array<{ tag: string; chars: number | null }>;
-    note: string;
+  extra?: {
+    title: string;
+    badges?: string[];
+    chips?: Array<{ label: string; detail?: string }>;
+    rows?: Array<{ key: string; value: string }>;
+    note?: string;
   };
-  compact: { maxTokens: number; shape: Record<string, unknown>; textTemplate: string };
+  notes?: string[];
+}
+
+/** GET /api/proxy/official-template：WorkBuddy 反代的官方模板（通用描述 + 三项开关） */
+export interface ProxyOfficialTemplate extends OfficialTemplateDescriptor {
   options: ProxyOfficialOptions;
 }
 

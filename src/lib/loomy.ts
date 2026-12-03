@@ -17,6 +17,8 @@ export interface LoomyProxyStatus {
   };
   timeoutMs: number;
   minIntervalMs: number;
+  /** 出站是否对齐 Loomy 官方客户端头族 */
+  official: boolean;
   stats: { total: number; ok: number; failed: number; lastAt: number | null };
   logs: LoomyProxyLogEntry[];
   models: { id: string; name: string }[];
@@ -39,6 +41,8 @@ export interface LoomyProxyConfigInput {
   regenerateKey?: boolean;
   timeoutMs?: number;
   minIntervalMs?: number;
+  /** 是否对齐 Loomy 官方客户端头族（见 server/loomy/officialTemplate.mjs） */
+  official?: boolean;
 }
 
 export interface LoomyProxyConfigResponse {
@@ -48,6 +52,7 @@ export interface LoomyProxyConfigResponse {
   apiKey?: string;
   timeoutMs: number;
   minIntervalMs: number;
+  official: boolean;
 }
 
 export interface LoomyUpstreamTestResponse {

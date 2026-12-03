@@ -22,6 +22,7 @@ import { detectZcodeProcess, stopZcode, findZcodeExe } from './targets.mjs';
 import { anthropicMessages, listUpstreamModels, zcodeClientVersion, startZcodeCredentialWatcher, getCredentialState } from './upstream.mjs';
 import { notifyZcodeCredentialChange } from './proxyCore.mjs';
 import { readCredentialsDecrypted } from './credentialStore.mjs';
+import { zcodeOfficialTemplate } from './officialTemplate.mjs';
 import { loadConfig } from '../store/config.mjs';
 import { spawn } from 'node:child_process';
 import { getZcodeBalance, readBalanceCache } from './balanceCache.mjs';
@@ -208,6 +209,11 @@ export function registerZcodeRoutes(app, { port, wrap }) {
     const apiKey = loadConfig().zcodeProxy?.apiKey;
     if (!apiKey) return res.status(404).json({ error: '还没生成 Key：先开启反向代理' });
     res.json({ apiKey });
+  }));
+
+  // 官方客户端请求模板（只读：ZCode 的头/body 是硬性风控前置，不能关）
+  app.get('/api/zcode/proxy/official-template', wrap(async (req, res) => {
+    res.json(zcodeOfficialTemplate());
   }));
 
   // ZCode 设置

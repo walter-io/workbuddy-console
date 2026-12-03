@@ -321,10 +321,21 @@ OpenAI 的 `role:"system"`、Gemini 的 `systemInstruction`），**用户消息�
 > 别凭猜加词——改写 system 文本本身有语义代价。用户反馈仍然 11128 时，请把该客户端的
 > 系统提示词特征一并带来。
 
-### 官方客户端请求模板（5.12.1 实测抓包）
+### 官方客户端请求模板（三个反代各自对齐）
+
+控制台里的三个反代上游是三个不同产品，各自按**自己产品的官方客户端**对齐出站形状；
+页面「官方客户端请求模板」用同一套卡片展示（`src/components/OfficialTemplateSection.tsx`）：
+
+| 反代 | 上游 | 官方客户端模板 | 开关 |
+| --- | --- | --- | --- |
+| workbyddy 反代 `/v1*` | `copilot.tencent.com`（WorkBuddy 5.12.1） | 33 个头 + 请求体默认值 + 用户消息 `<user_query>` 包装 | `merge`/`strict`/`off` + 请求体、用户消息两个开关 |
+| ZCode 反代 `/v1z*` | `zcode.z.ai`（ZCode 客户端） | 20 个头（客户端指纹全套） + body `dress` 成三段 cached system | **强制对齐，无开关**（少一段/少一头即 405/3012） |
+| Loomy 反代 `/v1L*` | `loomyad.xunfei.cn`（Loomy 0.9.39，opencode 内核） | 11 个头（`loomy-version` / `traceparent` / `ChatId`·`MsgId`·`TurnId` / `token` 双写） | 总开关「对齐官方客户端请求头」 |
+
+#### WorkBuddy（5.12.1 实测抓包）
 
 反代出站默认向**官方客户端 5.12.1 的真实请求形状**对齐（实现：`server/proxy/official.mjs`），
-页面「反向代理 → 官方客户端请求模板」能看到完整清单并逐项开关：
+页面能看到完整清单并逐项开关：
 
 | 项目 | 对齐内容 |
 | --- | --- |
@@ -349,7 +360,25 @@ OpenAI 的 `role:"system"`、Gemini 的 `systemInstruction`），**用户消息�
 > 只把骨架用于页面展示与 `auditSystemText()` 诊断；将来拿到真实正文，可复用
 > `buildOfficialSystemText()` 按官方顺序拼装。
 
-纯函数回归：`npm run test:official-template`（73 项，不联网、不碰账号）。
+#### ZCode（强制对齐，只读展示）
+
+实现一直在 `server/zcode/gift.mjs` 与 `zcode_prompt_bytes.mjs`：请求头是 20 项客户端指纹
+（`X-ZCode-App-Version` / `X-Device-Mid` / `x-zcode-trace-id` 等），body 由 `dressBody()`
+改写成**恰好三段** cached system（官方 prompt 字节 + 调用方 system 并入第三段）并前插当前日期
+`<system-reminder>`。上游按字节校验，改一段就 405/3012，所以页面只展示、不提供关闭开关；
+`zcode_prompt_bytes.mjs` 顶部导出了六段文本的 SHA-256 校验值，回归测试会重算比对。
+
+#### Loomy（官方头族，可一键退回最小头）
+
+Loomy 反代是纯透传（body 原样转发），早先只发 `content-type` / `authorization` / `x-user-id`。
+现在按本机 Loomy 0.9.39 客户端源码（`electron/utils/request-headers.js`、`llm/llm-completion.js`、
+`opencode/stream-coordinator.js`）补齐官方头：`Accept`、`token`（`useSessionAuth` 双写）、
+`loomy-version`（探测安装项 DisplayVersion）、`traceparent`（缺失会让上游挂死到超时）、
+`ChatId` / `MsgId` / `TurnId` / `InvokeOrigin` / `X-Loomy-Request-Purpose: chat.message`。
+ID 按消息内容派生（首条 user → ChatId、最后一条 user → MsgId/TurnId），同一会话/同一轮在重试与
+工具循环中保持稳定。页面上的总开关关闭后只发 `Authorization`（上游仍能通，但统计与扣分没有归因）。
+
+纯函数回归：`npm run test:official-template`（112 项，不联网、不碰账号，覆盖三个反代的模板）。
 
 ### 客户端连不上 / 报错时怎么查
 
@@ -374,7 +403,7 @@ OpenAI 的 `role:"system"`、Gemini 的 `systemInstruction`），**用户消息�
 ```bash
 node scripts/test-proxy-protocols.mjs    # 84 项断言
 node scripts/test-proxy-pool.mjs         # 32 项断言：账号池准入、凭据刷新判据与当前登录账号排除
-node scripts/test-official-template.mjs  # 73 项断言：官方请求头派生 / 请求体默认值 / 用户消息包装 / system 骨架
+node scripts/test-official-template.mjs  # 112 项断言：三个反代的官方模板（头 / 请求体 / dress / system 骨架）
 ```
 
 > `test-proxy-pool.mjs` 守的是一条真实踩过的坑：账号池曾经用「明文凭据且未过期」当准入判据，
@@ -432,6 +461,10 @@ workbuddy-free-token-manage/
 │   ├── providers/           # 各平台适配（OpenRouter / 硅基流动 / 魔搭 / Agnes / Groq ...）
 │   ├── stats/               # Token 日志扫描（worker 线程，支持多档位数据根）
 │   ├── targets/workbuddy.mjs# 数据目录检测、models.json 读写、进程枚举与退出/重启
+│   ├── zcode/               # ZCode 管理 + 反代（/v1z*）：gift.mjs 客户端指纹 + dressBody
+│   │   └── officialTemplate.mjs # ZCode 官方模板展示（头清单 / dress 骨架 / prompt 字节哈希）
+│   ├── loomy/               # Loomy 管理 + 反代（/v1L*）
+│   │   └── officialTemplate.mjs # Loomy 官方头族 / 归因 ID 派生 / 版本探测
 │   └── workbuddy/
 │       ├── variant.mjs      # 国内版 / 国际版路径与常量
 │       ├── accounts.mjs     # 账号存储（读写 / 备份 / 掩码）
@@ -447,6 +480,7 @@ workbuddy-free-token-manage/
 ├── src/
 │   ├── App.tsx              # 侧栏导航与页面挂载
 │   ├── components/ui.tsx    # 设计系统（Card / PageSection / Toolbar / StatCard ...）
+│   ├── components/OfficialTemplateSection.tsx # 三个反代共用的「官方客户端请求模板」区块
 │   └── pages/
 │       ├── AccountsPage.tsx     # 账号管理（含扫码弹窗）
 │       ├── PlatformPage.tsx     # 免费模型广场（三子页签）
@@ -460,6 +494,7 @@ workbuddy-free-token-manage/
 ├── scripts/
 │   ├── test-proxy-protocols.mjs # 四协议转换回归（离线）
 │   ├── test-proxy-pool.mjs      # 反向代理账号池准入回归（隔离账号库）
+│   ├── test-official-template.mjs # 三个反代的官方客户端模板回归（离线，含 ZCode prompt 字节哈希）
 │   ├── test-session-copy.mjs    # 会话复制回归（隔离临时数据根）
 │   ├── test-roundtrip-flow.mjs  # 往返全流程端到端回归（从零构造，不预置账本）
 │   ├── test-stop-process.mjs    # 退出 WorkBuddy 的进程链路回归（同名替身进程）

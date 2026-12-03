@@ -41,7 +41,7 @@ const {
   wrapOfficialUserMessages,
   buildOfficialSystemText,
   auditSystemText,
-  officialTemplateInfo,
+  officialTemplateDescriptor,
   resolveOfficialOptions,
 } = official;
 
@@ -204,12 +204,102 @@ const {
   const cfg = loadConfig();
   ok(cfg.proxy.official.headers === 'off' && cfg.proxy.official.body === true, '配置：loadConfig 嵌套合并 official 默认值');
 
-  const info = officialTemplateInfo();
-  ok(info.headerCount === 33 && info.explicitHeaderCount === 30, '模板信息：头数量口径一致');
-  ok(info.transportHeaders.length === 3, '模板信息：3 个传输层头单独标注');
-  ok(info.system.sections.length === 35, '模板信息：system 段落清单完整');
-  ok(info.body.defaults.max_tokens === 32768, '模板信息：请求体默认值口径一致');
-  ok(info.compact.maxTokens === 26214, '模板信息：压缩档位口径一致');
+  const info = officialTemplateDescriptor();
+  ok(info.id === 'workbuddy' && info.clientVersion === '5.12.1', '模板信息：id 与客户端版本');
+  ok(info.headers.length === 33 && info.headers.filter((h) => h.transport).length === 3, '模板信息：33 项头、其中 3 项传输层');
+  ok(info.extra.chips.length === 35, '模板信息：system 段落清单完整');
+  ok(info.body.defaults.find((d) => d.key === 'max_tokens')?.value === '32768', '模板信息：请求体默认值口径一致');
+  ok(info.body.tags.some((t) => t.includes('压缩 · 26214')), '模板信息：压缩档位口径一致');
+  ok(info.body.sample.text.includes('<user_query>正文</user_query>'), '模板信息：用户消息包装样例');
+}
+
+/* ---------------- E. Loomy：官方头族与归因 ID 派生 ---------------- */
+{
+  const loomy = await import('../server/loomy/officialTemplate.mjs');
+  const { buildLoomyHeaders, deriveChatId, deriveMsgId, loomyOfficialTemplate } = loomy;
+  const body = {
+    model: 'GLM-5.3-Flash',
+    messages: [
+      { role: 'system', content: 'SYS' },
+      { role: 'user', content: '帮我总结 README' },
+      { role: 'assistant', content: '好的' },
+      { role: 'tool', tool_call_id: 't1', content: '结果' },
+    ],
+  };
+  const h = buildLoomyHeaders({ session: 'sess-1', version: '0.9.39', chatId: deriveChatId(body), msgId: deriveMsgId(body) });
+  ok(Object.keys(h).length === 11, `Loomy 头：11 项（含 token 双写与归因族），实得 ${Object.keys(h).length}`);
+  ok(h.Authorization === 'Bearer sess-1' && h.token === 'sess-1', 'Loomy 头：Authorization 与 token 双写同一 session');
+  ok(h.Accept === 'application/json' && h['Content-Type'] === 'application/json', 'Loomy 头：Accept / Content-Type');
+  ok(h['loomy-version'] === '0.9.39', 'Loomy 头：loomy-version 取探测版本');
+  ok(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/.test(h.traceparent), 'Loomy 头：traceparent 形状（00-32hex-16hex-01）');
+  ok(h.InvokeOrigin === 'user' && h['X-Loomy-Request-Purpose'] === 'chat.message', 'Loomy 头：InvokeOrigin=user、用途 chat.message');
+  ok(/^chat-proxy-[0-9a-f]{16}$/.test(h.ChatId), 'Loomy 头：ChatId 形状 chat-proxy-<16hex>');
+  ok(/^msg-proxy-[0-9a-f]{16}$/.test(h.MsgId) && h.TurnId === h.MsgId, 'Loomy 头：MsgId 形状，TurnId 与 MsgId 同值');
+
+  const c1 = deriveChatId(body);
+  const c2 = deriveChatId(JSON.parse(JSON.stringify(body)));
+  ok(c1 === c2, 'Loomy ID：同首条 user 消息 → ChatId 稳定');
+  const otherChat = deriveChatId({ messages: [{ role: 'user', content: '另一件事' }] });
+  ok(otherChat !== c1, 'Loomy ID：不同会话 → ChatId 不同');
+  const m1 = deriveMsgId(body);
+  const withMoreTool = { messages: [...body.messages, { role: 'tool', tool_call_id: 't2', content: '更多结果' }] };
+  ok(deriveMsgId(withMoreTool) === m1, 'Loomy ID：工具循环里（只追加 tool）MsgId 不变');
+  const withNewUser = { messages: [...body.messages, { role: 'user', content: '再问一句' }] };
+  ok(deriveMsgId(withNewUser) !== m1, 'Loomy ID：新的一轮 user 消息 → MsgId 变化');
+
+  const desc = loomyOfficialTemplate({ version: '0.9.39' });
+  ok(desc.id === 'loomy' && desc.clientVersion === '0.9.39', 'Loomy 模板：id / 版本');
+  ok(desc.headers.length === 11 && desc.headers.some((x) => x.name === 'turnId' || x.name === 'TurnId'), 'Loomy 模板：头清单完整');
+  ok(desc.extra?.rows?.length === 5 && desc.body.rules?.length === 2, 'Loomy 模板：归因说明与 body 规则');
+  ok(desc.headers.some((x) => x.name === 'loomy-version' && x.value === '0.9.39'), 'Loomy 模板：版本占位用探测值');
+}
+
+/* ---------------- F. ZCode：官方 prompt 字节与 dress 骨架 ---------------- */
+{
+  const crypto = await import('node:crypto');
+  const { PROMPT, PROMPT_SHA256 } = await import('../server/zcode/zcode_prompt_bytes.mjs');
+  const { dressBody, giftHeaders } = await import('../server/zcode/gift.mjs');
+  const { zcodeOfficialTemplate } = await import('../server/zcode/officialTemplate.mjs');
+
+  const sha16 = (t) => crypto.createHash('sha256').update(t).digest('hex').slice(0, 16);
+  ok(sha16(PROMPT.cliPrefix) === PROMPT_SHA256.cliPrefix, 'ZCode：cliPrefix 字节哈希与常量一致');
+  ok(sha16(PROMPT.stableSections[0]) === PROMPT_SHA256.stableSection0, 'ZCode：stableSections[0] 哈希一致');
+  ok(sha16(PROMPT.stableSections[1]) === PROMPT_SHA256.stableSection1, 'ZCode：stableSections[1] 哈希一致');
+  ok(sha16(PROMPT.dynamicBehavior) === PROMPT_SHA256.dynamicBehavior, 'ZCode：dynamicBehavior 哈希一致');
+  ok(sha16(PROMPT.sessionGuidance) === PROMPT_SHA256.sessionGuidance, 'ZCode：sessionGuidance 哈希一致');
+  ok(sha16(PROMPT.contextManagement) === PROMPT_SHA256.contextManagement, 'ZCode：contextManagement 哈希一致');
+
+  const raw = JSON.stringify({
+    model: 'GLM-5.3-Flash',
+    max_tokens: 4096,
+    stream: true,
+    system: '调用方自己的 system',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+    tools: [{ name: 'Skill', description: 'x', input_schema: { type: 'object' } }],
+    metadata: { trace: 'keep' },
+  });
+  const dressed = JSON.parse(dressBody(raw, { model: 'GLM-5.3-Flash', device: 'dev-1', session: 'ses-1' }));
+  ok(Array.isArray(dressed.system) && dressed.system.length === 3, `ZCode dress：恰好 3 段 system，实得 ${dressed.system?.length}`);
+  ok(dressed.system.every((b) => b.cache_control?.type === 'ephemeral'), 'ZCode dress：三段都带 cache_control ephemeral');
+  ok(dressed.system[2].text.includes('调用方自己的 system'), 'ZCode dress：调用方 system 并入第 3 段');
+  ok(String(dressed.messages[0]?.content?.[0]?.text || '').startsWith('<system-reminder>'), 'ZCode dress：messages 前插当前日期 system-reminder');
+  const lastMsg = dressed.messages[dressed.messages.length - 1];
+  ok(lastMsg.content[lastMsg.content.length - 1].cache_control?.type === 'ephemeral', 'ZCode dress：cache 标记只留在最后一条消息最后一块');
+  ok(!dressed.tools[0].cache_control, 'ZCode dress：tools 上的 cache_control 被清掉');
+  ok(JSON.parse(dressed.metadata.user_id).device_id === 'dev-1', 'ZCode dress：metadata.user_id 命名设备');
+  ok(dressed.metadata.trace === 'keep', 'ZCode dress：原有 metadata 字段保留');
+
+  const h = giftHeaders({ jwt: 'jwt-1', device: 'dev-1', session: 'ses-1', appVersion: '3.18.2' });
+  ok(h.Authorization === 'Bearer jwt-1' && h['X-ZCode-App-Version'] === '3.18.2', 'ZCode 头：鉴权与 app_version');
+  ok(h['User-Agent'].startsWith('ZCode/3.18.2 '), 'ZCode 头：User-Agent 带客户端版本');
+  ok(/^[0-9a-f-]{36}$/.test(h['x-request-id']) && h['x-zcode-session-type'] === 'main', 'ZCode 头：x-request-id / session-type');
+  ok(h['X-Device-Mid'] === 'dev-1' && h['x-session-id'] === 'ses-1', 'ZCode 头：设备与会话 ID');
+
+  const desc = zcodeOfficialTemplate({ version: '3.18.2' });
+  ok(desc.id === 'zcode' && desc.clientVersion === '3.18.2', 'ZCode 模板：id / 版本');
+  ok(desc.headers.length === 20, `ZCode 模板：头清单 20 项，实得 ${desc.headers.length}`);
+  ok(desc.body.defaults.length === 7 && desc.extra?.rows?.length === 6, 'ZCode 模板：body 骨架与 prompt 哈希行');
+  ok(desc.extra.rows.every((r) => r.value === PROMPT_SHA256[r.key === 'stableSections[0]' ? 'stableSection0' : r.key === 'stableSections[1]' ? 'stableSection1' : r.key]), 'ZCode 模板：哈希行与常量一致');
 }
 
 out(`\n${pass}/${total} 通过`);

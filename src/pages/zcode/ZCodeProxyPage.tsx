@@ -26,6 +26,9 @@ import {
 } from '../../components/ui';
 import { zcodeApi } from '../../lib/zcode';
 import type { ZCodeProxyStatus, ZCodeUpstreamTestResponse } from '../../lib/zcode';
+import { get } from '../../lib/api';
+import { OfficialTemplateSection } from '../../components/OfficialTemplateSection';
+import type { OfficialTemplateDescriptor } from '../../lib/types';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 
 /**
@@ -133,6 +136,8 @@ export default function ZCodeProxyPage() {
   const [timeoutSec, setTimeoutSec] = useState('120');
   const [minIntervalMs, setMinIntervalMs] = useState('3000');
   const [savingAdvanced, setSavingAdvanced] = useState(false);
+  /** 官方客户端请求模板（只读；ZCode 的头/body 是硬性风控前置） */
+  const [template, setTemplate] = useState<OfficialTemplateDescriptor | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -149,6 +154,10 @@ export default function ZCodeProxyPage() {
 
   useEffect(() => {
     void load();
+    // 模板只是展示用，读不到不影响代理本身
+    get<OfficialTemplateDescriptor>('/api/zcode/proxy/official-template')
+      .then(setTemplate)
+      .catch(() => {});
     // 当前登录账号名只用于展示「正在使用谁的免费额度」，读取失败不影响主流程
     zcodeApi
       .state()
@@ -443,6 +452,18 @@ export default function ZCodeProxyPage() {
           </div>
         </Card>
       </PageSection>
+
+      {/* 官方客户端请求模板（只读） */}
+      <OfficialTemplateSection
+        template={template}
+        desc="ZCode 上游按字节校验头与 body：这里展示实际发出的客户端指纹，改不了也不需要改"
+        actions={
+          template ? (
+            <CopyButton text={JSON.stringify(template, null, 2)} label="复制模板 JSON" />
+          ) : undefined
+        }
+        fallback="正在读取 ZCode 官方模板…"
+      />
 
       {/* 高级设置 */}
       <PageSection icon={<IconSliders />} title="高级设置" desc="超时与节流参数，保存后立即生效">

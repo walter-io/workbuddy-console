@@ -29,7 +29,7 @@ import { anthropicToOpenAi, buildAnthropicMessage, pipeAnthropicStream } from '.
 import { responsesToOpenAi, buildResponsesReply, pipeResponsesStream } from './responses.mjs';
 import { geminiToOpenAi, buildGeminiResponse, geminiModelsPayload, pipeGeminiStream } from './gemini.mjs';
 import { sanitizeMessages } from './sanitize.mjs';
-import { officialTemplateInfo, resolveOfficialOptions } from './official.mjs';
+import { officialTemplateDescriptor, resolveOfficialOptions } from './official.mjs';
 
 /** 允许透传给上游的字段白名单（其余一律丢弃，避免把客户端私货喂给官方接口） */
 const ALLOWED_FIELDS = [
@@ -1680,7 +1680,7 @@ export function registerProxyRoutes(app, { port }) {
    * 只读，纯静态描述 + 当前生效开关；文件头里有「为什么不注入官方 system 正文」的说明。
    */
   app.get('/api/proxy/official-template', (req, res) => {
-    res.json({ ...officialTemplateInfo(), options: resolveOfficialOptions(loadConfig().proxy) });
+    res.json({ ...officialTemplateDescriptor(), options: resolveOfficialOptions(loadConfig().proxy) });
   });
 
   app.put(

@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig, saveConfigAsync } from '../store/config.mjs';
+import { buildLoomyHeaders, deriveChatId, deriveMsgId, loomyVersion, loomyOfficialTemplate } from './officialTemplate.mjs';
 
 const UPSTREAM_BASE = 'https://loomyad.xunfei.cn/api/v1';
 const LOG_LIMIT = 200;
@@ -50,7 +51,7 @@ function newProxyKey() {
 
 function cfg() {
   const c = loadConfig();
-  if (!c.loomyProxy) c.loomyProxy = { enabled: false, apiKey: '', timeoutMs: 600_000, minIntervalMs: 3_000 };
+  if (!c.loomyProxy) c.loomyProxy = { enabled: false, apiKey: '', timeoutMs: 600_000, minIntervalMs: 3_000, official: true };
   return c.loomyProxy;
 }
 
@@ -169,13 +170,27 @@ export function listUpstreamModels() {
 
 /* ---------------- 上游调用 ---------------- */
 
-function upstreamHeaders(sess) {
-  const h = {
-    'content-type': 'application/json',
-    authorization: 'Bearer ' + sess.session,
-  };
-  if (sess.userid) h['x-user-id'] = sess.userid;
-  return h;
+/**
+ * 出站请求头（对齐 Loomy 官方客户端，见 officialTemplate.mjs）。
+ *
+ * 早先是 content-type / authorization / x-user-id 三件套：能通，但上游看不到归因信息。
+ * 现在按客户端源码补全：token 双写、loomy-version、traceparent、ChatId/MsgId/TurnId/
+ * InvokeOrigin/X-Loomy-Request-Purpose。`official: false` 时退回旧的最小头。
+ */
+async function upstreamHeaders(sess, body) {
+  if (cfg().official === false) {
+    return {
+      'content-type': 'application/json',
+      authorization: 'Bearer ' + sess.session,
+    };
+  }
+  const version = await loomyVersion();
+  return buildLoomyHeaders({
+    session: sess.session,
+    version,
+    chatId: deriveChatId(body),
+    msgId: deriveMsgId(body),
+  });
 }
 
 /**
@@ -192,7 +207,7 @@ export async function loomyChat({ body, wantStream, timeoutMs, signal }) {
   try {
     res = await fetch(UPSTREAM_BASE + '/chat/completions', {
       method: 'POST',
-      headers: upstreamHeaders(sess),
+      headers: await upstreamHeaders(sess, body),
       body: upstreamBody,
       signal,
     });
@@ -312,17 +327,29 @@ export function registerLoomyRoutes(app, { port }) {
       credential: loomyCredentialSnapshot(),
       timeoutMs: lc.timeoutMs,
       minIntervalMs: lc.minIntervalMs,
+      /** 出站是否对齐 Loomy 官方客户端头族（见 officialTemplate.mjs） */
+      official: lc.official !== false,
       stats: state.stats,
       logs: state.logs,
       models,
     });
   });
 
+  // 官方客户端请求模板（只读描述 + 版本探测；页面展示用）
+  app.get('/api/loomy/proxy/official-template', async (req, res) => {
+    try {
+      const version = await loomyVersion();
+      res.json(loomyOfficialTemplate({ version }));
+    } catch (e) {
+      res.status(500).json({ error: String((e && e.message) || e) });
+    }
+  });
+
   // 开关 + Key 配置（响应必须回显 enabled：前端开关靠响应值回填状态）
   app.put('/api/loomy/proxy/config', async (req, res) => {
     try {
       const c = loadConfig();
-      if (!c.loomyProxy) c.loomyProxy = { enabled: false, apiKey: '', timeoutMs: 600_000, minIntervalMs: 3_000 };
+      if (!c.loomyProxy) c.loomyProxy = { enabled: false, apiKey: '', timeoutMs: 600_000, minIntervalMs: 3_000, official: true };
       if (typeof req.body?.enabled === 'boolean') {
         c.loomyProxy.enabled = req.body.enabled;
         if (req.body.enabled && !c.loomyProxy.apiKey) c.loomyProxy.apiKey = newProxyKey();
@@ -330,6 +357,7 @@ export function registerLoomyRoutes(app, { port }) {
       if (req.body?.regenerateKey === true) c.loomyProxy.apiKey = newProxyKey();
       if (Number.isFinite(req.body?.timeoutMs) && req.body.timeoutMs >= 10_000) c.loomyProxy.timeoutMs = req.body.timeoutMs;
       if (Number.isFinite(req.body?.minIntervalMs) && req.body.minIntervalMs >= 0) c.loomyProxy.minIntervalMs = req.body.minIntervalMs;
+      if (typeof req.body?.official === 'boolean') c.loomyProxy.official = req.body.official;
       await saveConfigAsync(c);
       const reveal = req.query.reveal === '1';
       res.json({
@@ -339,6 +367,7 @@ export function registerLoomyRoutes(app, { port }) {
         ...(reveal ? { apiKey: c.loomyProxy.apiKey } : {}),
         timeoutMs: c.loomyProxy.timeoutMs,
         minIntervalMs: c.loomyProxy.minIntervalMs,
+        official: c.loomyProxy.official !== false,
       });
     } catch (e) {
       res.status(500).json({ error: String((e && e.message) || e) });

@@ -256,47 +256,64 @@ export const HEADER_SPEC = [
   { name: 'content-length', value: '<请求体字节数>', note: 'HTTP 栈自动补', transport: true },
 ];
 
-/** 模板说明（GET /api/proxy/official-template 直接回给前端） */
-export function officialTemplateInfo() {
+/**
+ * 模板描述（GET /api/proxy/official-template）。
+ *
+ * 与 ZCode / Loomy 的官方模板接口共用同一套字段（OfficialTemplateDescriptor），
+ * 页面用同一个组件渲染，避免三个反代各画一套「官方客户端请求模板」。
+ */
+export function officialTemplateDescriptor() {
   return {
-    client: { ...OFFICIAL_CLIENT },
-    tokenBudget: { ...TOKEN_BUDGET },
-    transportHeaders: HEADER_SPEC.filter((h) => h.transport).map((h) => h.name),
+    id: 'workbuddy',
+    label: 'WorkBuddy 官方客户端',
+    clientVersion: OFFICIAL_CLIENT.version,
+    summary: '出站请求头 / 请求体 / 用户消息包装按官方客户端 5.12.1 实测抓包对齐；开关保存后下一次出站立即生效。',
     headers: HEADER_SPEC.map(({ name, value, note, transport }) => ({ name, value, note, transport: !!transport })),
-    headerCount: HEADER_SPEC.length,
-    /** 运行时实际显式发送的头数量（33 - 3 个传输层头） */
-    explicitHeaderCount: HEADER_SPEC.filter((h) => !h.transport).length,
+    headerNote:
+      '33 项 = 显式 30 + 传输层 3（host / connection / content-length 由 HTTP 栈自动补，不手工设置）。' +
+      '关键派生：x-request-id = x-conversation-request-id、x-b3-traceid = x-trace-id，b3 / traceparent 由后两者派生。',
     body: {
-      defaults: {
-        stream: true,
-        'stream_options.include_usage': true,
-        reasoning_effort: 'high',
-        enable_thinking: true,
-        max_tokens: TOKEN_BUDGET.main,
-      },
-      note: '只在调用方没给对应字段时补默认值，显式值一律不覆盖',
-    },
-    userMessage: {
-      template:
-        '<system-reminder data-role="additional-data">\\n<current_time>\\n<Thursday, December 3, 2026 at 02:17:10 GMT+8>\\n</current_time>\\n</system-reminder>\\n<user_query>正文</user_query>',
+      title: '请求体默认值与档位',
+      defaults: [
+        { key: 'stream', value: 'true', note: '官方 chat 端点只接受流式' },
+        { key: 'stream_options.include_usage', value: 'true', note: '官方靠它拿 usage 记账' },
+        { key: 'reasoning_effort', value: 'high', note: '官方默认档位' },
+        { key: 'enable_thinking', value: 'true', note: '官方默认开启思考' },
+        { key: 'max_tokens', value: String(TOKEN_BUDGET.main), note: '官方主对话实测值' },
+      ],
+      tags: [
+        `主对话 · ${TOKEN_BUDGET.main}`,
+        `压缩 · ${TOKEN_BUDGET.compact}`,
+        `拆分压缩 · ${TOKEN_BUDGET.splitCompact}`,
+        `连通探测 · ${TOKEN_BUDGET.connectivityProbe}`,
+        `续接探测 · ${TOKEN_BUDGET.continuationProbe}`,
+      ],
       rules: [
         '只包装 role=user 且 content 是纯字符串的消息',
         '已经带 <user_query> / <system-reminder> 的消息不重复包装',
         'tool / assistant 消息一律不动（tool_call_id 配对不能被破坏）',
-        '每次出站都会重写历史里的 user 消息（时间取本次请求），长对话可能降低上游 prompt 缓存命中',
       ],
+      note: '只在调用方没给对应字段时补默认值，显式值一律不覆盖；压缩请求模板的 messages 只有 1 条、tools 为空。',
+      sample: {
+        title: '用户消息包装',
+        text:
+          '<system-reminder data-role="additional-data">\\n<current_time>\\n<Thursday, December 3, 2026 at 02:17:10 GMT+8>\\n</current_time>\\n</system-reminder>\\n<user_query>正文</user_query>',
+      },
     },
-    system: {
-      totalChars: SYSTEM_PROMPT_CHARS,
-      firstLine: SYSTEM_FIRST_LINE,
-      sections: SYSTEM_SECTIONS.map((tag) => ({ tag, chars: SYSTEM_SECTION_CHARS[tag] || null })),
-      note: '抓包只给了段落骨架与部分长度，正文未入库；运行时不注入伪造段落，只用于对照与排障',
+    extra: {
+      title: 'system 段落骨架',
+      badges: ['35 段', `${SYSTEM_PROMPT_CHARS.toLocaleString('en-US')} 字符`],
+      chips: SYSTEM_SECTIONS.map((tag) => ({
+        label: SYSTEM_SECTION_CHARS[tag] ? `${tag} · ${SYSTEM_SECTION_CHARS[tag]}` : tag,
+        detail: SYSTEM_SECTION_CHARS[tag] ? `实测 ${SYSTEM_SECTION_CHARS[tag]} 字符` : '抓包未单独统计长度',
+      })),
+      note: '抓包只给了段落骨架与部分长度，正文未入库；运行时不注入伪造段落，只用于对照与排障。',
     },
-    compact: {
-      maxTokens: TOKEN_BUDGET.compact,
-      shape: { messages: 1, tools: [], stream: true },
-      textTemplate: '<conversation>\\n[历史消息全文]\\n</conversation>\\n\\n<系统提示词>',
-    },
+    notes: [
+      '头族、请求体、用户消息三项都只影响出站形状，不动 system 正文：生成假系统提示词会污染模型语义，也比不发更假。',
+      '用户消息包装会按本次请求时间重写历史里的 user 消息（官方客户端是入库时包好、时间固定），长对话可能降低上游 prompt 缓存命中；介意延迟可单独关掉。',
+      'headers=strict 会剔除老网关的 X-CodeBuddy-Request / X-User-Id，只有确认网关不校验时才用。',
+    ],
   };
 }
 

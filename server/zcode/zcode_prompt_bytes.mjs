@@ -16,6 +16,20 @@
 // stableSections[0] aac4ba4cc7b555b3, [1] 86e0396775d5ed0e,
 // dynamicBehavior 7d843753f3adae93, sessionGuidance 6596a0131800c779,
 // contextManagement 406a0480d88086cd (start.test.mjs checks them).
+/**
+ * 上面这些字节的校验值（SHA-256 前 16 位 hex）。
+ * 用途：页面「官方客户端请求模板」展示 + 回归测试重算比对；改了 PROMPT 必须同步更新这里，
+ * 否则说明出站 body 已不再与官方客户端字节一致（上游会 405/3012）。
+ */
+export const PROMPT_SHA256 = {
+  cliPrefix: '7779642ea44a4696',
+  stableSection0: 'aac4ba4cc7b555b3',
+  stableSection1: '86e0396775d5ed0e',
+  dynamicBehavior: '7d843753f3adae93',
+  sessionGuidance: '6596a0131800c779',
+  contextManagement: '406a0480d88086cd',
+};
+
 export const PROMPT = {
   "cliPrefix": "You are ZCode, an interactive agent",
   "stableSections": [

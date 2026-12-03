@@ -31,6 +31,8 @@ import {
 import { get, post } from '../lib/api';
 import { loomyApi } from '../lib/loomy';
 import type { LoomyProxyStatus, LoomyUpstreamTestResponse } from '../lib/loomy';
+import { OfficialTemplateSection } from '../components/OfficialTemplateSection';
+import type { OfficialTemplateDescriptor } from '../lib/types';
 import { fmtDateTime, fmtNumber, fmtRelative } from '../lib/format';
 import {
   type LoginStatus,
@@ -370,6 +372,8 @@ export default function LoomyPage() {
   const [savingAdvanced, setSavingAdvanced] = useState(false);
   /** 页签：每日积分 / 反向代理 */
   const [tab, setTab] = useState<LoomyTab>('checkin');
+  /** 官方客户端请求模板（含 clientVersion 探测结果） */
+  const [template, setTemplate] = useState<OfficialTemplateDescriptor | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -386,7 +390,24 @@ export default function LoomyPage() {
 
   useEffect(() => {
     void load();
+    get<OfficialTemplateDescriptor>('/api/loomy/proxy/official-template')
+      .then(setTemplate)
+      .catch(() => {});
   }, [load]);
+
+  /** 官方头总开关：保存后下一次出站生效（模板描述本身不变） */
+  const toggleOfficial = async (on: boolean) => {
+    if (!data) return;
+    setData({ ...data, official: on });
+    try {
+      await loomyApi.config({ official: on });
+      toast('ok', on ? '已对齐 Loomy 官方客户端头' : '已退回最小请求头（旧行为）');
+      await load();
+    } catch (e: any) {
+      setData({ ...data, official: !on });
+      toast('err', e?.message || '保存失败');
+    }
+  };
 
   const toggleEnabled = async (on: boolean) => {
     if (!data) return;
@@ -737,6 +758,28 @@ export default function LoomyPage() {
           </div>
         </Card>
       </PageSection>
+
+      {/* 官方客户端请求模板 */}
+      <OfficialTemplateSection
+        template={template}
+        desc="出站请求头按 Loomy 官方客户端对齐；请求体保持纯透传"
+        actions={template ? <CopyButton text={JSON.stringify(template, null, 2)} label="复制模板 JSON" /> : undefined}
+        controls={
+          <Card className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-zinc-800">对齐官方客户端请求头</div>
+                <div className="mt-0.5 text-[11px] leading-4 text-zinc-400">
+                  发送 loomy-version / traceparent / ChatId·MsgId·TurnId / InvokeOrigin / X-Loomy-Request-Purpose / token；
+                  关闭后只发 Authorization（上游仍能通，但统计与扣分没有归因）
+                </div>
+              </div>
+              <Switch checked={!!data.official} onChange={(v) => void toggleOfficial(v)} onText="已对齐" offText="关闭" />
+            </div>
+          </Card>
+        }
+        fallback="正在探测 Loomy 版本并读取模板…"
+      />
 
       {/* 高级设置 */}
       <PageSection icon={<IconSliders />} title="高级设置" desc="超时与节流参数，保存后立即生效">
