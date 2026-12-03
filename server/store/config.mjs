@@ -42,6 +42,22 @@ const DEFAULT_SETTINGS = {
 };
 
 /**
+ * 官方客户端请求模板开关（5.12.1 实测抓包，实现见 server/proxy/official.mjs）。
+ *
+ * 反代出站默认向官方客户端对齐：头族补齐 / 请求体补默认值 / 用户消息按官方格式包装。
+ * 三个开关都能单独关掉，用来在「更像官方」与「不改变客户端语义」之间取舍：
+ * - headers: 'merge'（默认，控制台网关头 + 官方头）| 'strict'（只发官方的 30 个显式头）
+ *            | 'off'（维持旧行为）
+ * - body:    补 stream_options / max_tokens / reasoning_effort / enable_thinking 默认值
+ * - userTemplate: 用户消息包 <system-reminder>+<current_time>+<user_query>
+ */
+export const DEFAULT_OFFICIAL = {
+  headers: 'merge',
+  body: true,
+  userTemplate: true,
+};
+
+/**
  * 反向代理（让其他 agent 用 OpenAI 协议调用 WorkBuddy 的积分与模型）。
  * 放在 settings 里，随 config.json 一起落盘；apiKey 首次使用时自动生成。
  */
@@ -73,6 +89,8 @@ export const DEFAULT_PROXY = {
    * 触顶后该账号当日拒绝服务并给出人话提示；次日自动重置。0/负值按默认处理。
    */
   dailyPerAccountCap: 500,
+  /** 官方客户端请求模板（见 DEFAULT_OFFICIAL 注释） */
+  official: { ...DEFAULT_OFFICIAL },
 };
 
 const DEFAULT_CONFIG = {
@@ -329,7 +347,12 @@ export function loadConfig() {
       ...raw,
       settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
       activeKeys: { ...(raw.activeKeys || {}) },
-      proxy: { ...DEFAULT_PROXY, ...(raw.proxy || {}) },
+      proxy: {
+        ...DEFAULT_PROXY,
+        ...(raw.proxy || {}),
+        // 嵌套对象必须单独合并：用户只改过 headers 时，body / userTemplate 仍要拿到默认值
+        official: { ...DEFAULT_OFFICIAL, ...(raw.proxy?.official || {}) },
+      },
     };
     // 迁移：旧版 key 不分平台，全部归入 openrouter；activeKeyId 迁移为 activeKeys.openrouter
     let migrated = false;

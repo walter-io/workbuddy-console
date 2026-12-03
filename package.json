@@ -23,6 +23,7 @@
     "test:auto-verify": "node scripts/test-auto-verify.mjs",
     "test:proxy-protocols": "node scripts/test-proxy-protocols.mjs",
     "test:proxy-pool": "node scripts/test-proxy-pool.mjs",
+    "test:official-template": "node scripts/test-official-template.mjs",
     "test:sessions": "node scripts/test-session-copy.mjs",
     "test:session-move": "node scripts/test-session-move.mjs",
     "test:session-cycle": "node scripts/test-session-cycle.mjs",

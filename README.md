@@ -63,7 +63,7 @@ npm run test:proxy   # 其余测试脚本见下文各节
 | --- | --- |
 | **workbyddy** | 扫码添加（OAuth 设备码，二维码本地渲染、服务端常驻采集）、导入本机登录态、**切换账号**（**自动结束 WorkBuddy 后台进程** → 备份 + 原子写入 + 失败回滚 → **自动重新打开**）、**刷新凭据**（用 refresh_token 换新的 access_token）、**会话复制**（把当前账号的对话按新会话 id 复制给目标账号，切换时可勾选一并执行）、备注、删除；顶部标明当前登录态与 WorkBuddy 运行状态 |
 | **免费模型广场** | 三个子页签合并在一个入口：**免费模型**（只看各平台免费模型，搜索 + 排序，一键写入 `models.json` 或导出给其他 agent）、**平台额度**（各平台 Key 的免费额度与余额）、**API Keys**（多 Key 轮换、测试、设为活跃）+ 模型列表缓存管理 |
-| **反向代理**（workbyddy 内） | 把 WorkBuddy 的官方对话能力**按四种主流协议**暴露给本机 agent：OpenAI Chat Completions（`/v1/chat/completions`）、Anthropic Messages（`/v1/messages`）、OpenAI Responses（`/v1/responses`）、Google Gemini 原生（`/v1beta/models/{model}:generateContent`）；账号池轮询、401 自动刷新 token 并换号、流式/非流式都支持（上游只收流式，非流式由代理聚合）；按协议族分组的接入示例（Claude Code / Codex CLI / Gemini CLI / Cherry Studio / Cline / Cursor / TRAE / 小米 MiMo / 豆包 等）、请求日志与连通性自检；默认关闭，需在页面显式开启 |
+| **反向代理**（workbyddy 内） | 把 WorkBuddy 的官方对话能力**按四种主流协议**暴露给本机 agent：OpenAI Chat Completions（`/v1/chat/completions`）、Anthropic Messages（`/v1/messages`）、OpenAI Responses（`/v1/responses`）、Google Gemini 原生（`/v1beta/models/{model}:generateContent`）；账号池轮询、401 自动刷新 token 并换号、流式/非流式都支持（上游只收流式，非流式由代理聚合）；**出站请求形状按官方客户端 5.12.1 实测模板对齐**（33 个请求头 / 请求体默认值 / 用户消息包装，页面可逐项开关）；按协议族分组的接入示例（Claude Code / Codex CLI / Gemini CLI / Cherry Studio / Cline / Cursor / TRAE / 小米 MiMo / 豆包 等）、请求日志与连通性自检；默认关闭，需在页面显式开启 |
 | **Token 统计**（workbyddy 内） | 扫描本机会话日志（JSONL），统计请求数、输入/输出/缓存读写/思考 Token、缓存命中率、模型与项目排行、会话明细；**按档位（国内版 / 国际版）分别归档**，可选「全部档位」合并查看 |
 | **积分统计**（workbyddy 内） | 调用官方用量接口：可用剩余积分（按客户端的**套餐基础积分 / 平台奖励积分 / 购买积分**三类分列）、按账号与档位汇总、逐请求明细（分页）、趋势与模型分布；账号卡片上的**积分明细**可展开到每一条发放记录（到期时间、已使用 x/y、有效期内 / 已过期），接口不可达时回退本地离线预估 |
 | **全网签到** | 一键代领**其他 AI 平台**的每日福利：网页版（智谱清言 / MiniMax Code / 扣子 / 即梦 / 哩布哩布 / 吐司 / 百度 Comate / Vidu / PixVerse / 通义万相）由内置无头浏览器代为操作，桌面版（豆包 / Trae / Qoder）通过调试通道临时接管客户端；每平台可单独启停、登录、一键代领；每天定时自动代领（控制台常驻，每小时检查补跑），带连续天数统计 |
@@ -243,6 +243,7 @@ npm run app:dir # 只出免安装目录（release/<平台>-unpacked），本地�
 
 - **协议转换**：官方上游只认 OpenAI 协议、且**只接受流式**；四种入站协议都在 `server/proxy/` 里做双向翻译，非流式请求由代理本地聚合后回填。
 - **风控净化**：上游会拦「system 文本里带别家 agent 系统提示词」的请求（`code 11128`）；代理出站前会把竞品指纹词中性化，用户消息不受影响。详见下文。
+- **官方请求模板**：出站请求头 / 请求体 / 用户消息包装按官方客户端 5.12.1 实测抓包对齐（33 个头、ID 派生关系、`stream_options` / `max_tokens` / 思考档位默认值、`<user_query>` 包装）；页面可逐项开关。详见下文「官方客户端请求模板」。
 - **鉴权**：`Authorization: Bearer <Key>`、`x-api-key: <Key>`、`x-goog-api-key: <Key>`（或 `?key=`）三种都认 —— 分别对应 OpenAI 类 / Anthropic 类 / Gemini 类客户端各自的默认行为。Key 首次开启自动生成，可随时重新生成。
 - **账号池与出站顺序**：默认用全部「能出站」的账号（有明文凭据的算能出站；`access_token` 过期、甚至只存了加密信封，只要还有 `refresh_token` 也算，出站前会先换一份明文回来），并按**「积分最早过期优先」**排序——优先消耗快要过期的积分，避免浪费；余额数据每 10 分钟后台刷新，不阻塞请求。**某账号对某模型撞限额**（429 / 积分不足类错误）时，同一请求内自动换下一个账号，并给该「账号×模型」记 **10 分钟冷却**，期间后续请求直接跳过它（冷却只按模型隔离：DeepSeek 限额不影响同账号的其它模型）。401/403 会先刷新 token 再重试一次，仍失败换下一个账号。**桌面端当前登录的账号会被自动排除**（显式勾选也不参与）：上游渠道风控对账号有连坐效应——同一账号既跑官方客户端又被代理带着竞品 system 文本出站，官方客户端也会开始被拦（11128）。若仅有的账号正是当前登录账号，池子为空，界面会提示先切换客户端账号或再导入一个。
 - **档位隔离**：国内版走 `copilot.tencent.com`，国际版走 `www.workbuddy.ai`，绝不混档。
@@ -320,6 +321,36 @@ OpenAI 的 `role:"system"`、Gemini 的 `systemInstruction`），**用户消息�
 > 别凭猜加词——改写 system 文本本身有语义代价。用户反馈仍然 11128 时，请把该客户端的
 > 系统提示词特征一并带来。
 
+### 官方客户端请求模板（5.12.1 实测抓包）
+
+反代出站默认向**官方客户端 5.12.1 的真实请求形状**对齐（实现：`server/proxy/official.mjs`），
+页面「反向代理 → 官方客户端请求模板」能看到完整清单并逐项开关：
+
+| 项目 | 对齐内容 |
+| --- | --- |
+| 请求头 | 官方 33 个头（显式 30 个 + `host` / `connection` / `content-length` 由 HTTP 栈自动补）：`x-stainless-*` SDK 指纹族、`x-agent-runtime=local-agent` / `x-agent-type=main`、`x-client-*` / `x-ide-*`、`x-product=SaaS`；ID 派生按抓包复原：`x-request-id = x-conversation-request-id`、`x-b3-traceid = x-trace-id`、`b3` / `traceparent` 由前两者派生 |
+| 请求体 | 缺省补 `stream_options.include_usage`、`max_tokens=32768`、`reasoning_effort=high`、`enable_thinking=true`；**客户端显式给了的一律不覆盖** |
+| 用户消息 | 纯文本 `user` 消息包成 `<system-reminder data-role="additional-data"><current_time>…</current_time></system-reminder><user_query>正文</user_query>`；`tool` / `assistant` / 多模态消息不动 |
+| max_tokens 档位 | 主对话 32768、压缩 26214、拆分压缩 16384、连通探测 5、续接探测 1（`TOKEN_BUDGET`） |
+| system 段落 | 记录官方 35 段骨架与首行「This conversation is powered by <模型名>」、总长 49,687 字符 |
+
+三个开关（`proxy.official`，页面上即时保存、下一次出站生效）：
+
+- `headers`：`merge`（默认，控制台网关头 + 官方头）/ `strict`（只发官方 30 个显式头，最像官方客户端，
+  但老网关若不认 `X-CodeBuddy-Request` / `X-User-Id` 会失败）/ `off`（维持旧行为）；
+- `body`：是否补请求体默认值。**注意**：默认会把没设思考档位的请求提升到 `high` 并开启思考，
+  响应会更慢、思考 token 更多；需要省额度/低延迟时关掉，或在客户端显式设置 `reasoning_effort`；
+- `userTemplate`：是否包装用户消息。个别 agent 对用户消息里的 XML 敏感时关掉；
+  包装会按**本次请求时间**重写历史里的 user 消息（官方客户端是入库时就包好、时间不随请求变），
+  长对话可能因此降低上游 prompt 缓存命中 —— 介意延迟就关掉这一项，其它两项不受影响。
+
+> **system 正文没有入库**：抓包样本只给了 35 个段落名、部分段落长度和 49,687 字符总长，
+> 没有原文。所以运行时**不伪造官方段落**（凭空生成系统提示词会污染模型语义，也比不发更假），
+> 只把骨架用于页面展示与 `auditSystemText()` 诊断；将来拿到真实正文，可复用
+> `buildOfficialSystemText()` 按官方顺序拼装。
+
+纯函数回归：`npm run test:official-template`（73 项，不联网、不碰账号）。
+
 ### 客户端连不上 / 报错时怎么查
 
 界面的**请求日志**是唯一权威线索——包括**被拒绝的请求**（Key 不对、代理没开、body 缺字段），
@@ -341,8 +372,9 @@ OpenAI 的 `role:"system"`、Gemini 的 `systemInstruction`），**用户消息�
 与风控净化）：
 
 ```bash
-node scripts/test-proxy-protocols.mjs   # 84 项断言
-node scripts/test-proxy-pool.mjs        # 32 项断言：账号池准入、凭据刷新判据与当前登录账号排除
+node scripts/test-proxy-protocols.mjs    # 84 项断言
+node scripts/test-proxy-pool.mjs         # 32 项断言：账号池准入、凭据刷新判据与当前登录账号排除
+node scripts/test-official-template.mjs  # 73 项断言：官方请求头派生 / 请求体默认值 / 用户消息包装 / system 骨架
 ```
 
 > `test-proxy-pool.mjs` 守的是一条真实踩过的坑：账号池曾经用「明文凭据且未过期」当准入判据，
@@ -392,6 +424,7 @@ workbuddy-free-token-manage/
 │   ├── proxy/               # 反向代理（多协议：OpenAI / Anthropic / Responses / Gemini）
 │   │   ├── index.mjs        # 路由 + 账号池轮询 + 鉴权 + 管理 API
 │   │   ├── wb.mjs           # WorkBuddy 官方上游客户端（风控头 / 刷新 token / SSE 聚合）
+│   │   ├── official.mjs     # 官方客户端 5.12.1 请求模板（33 头 / 请求体默认值 / 用户消息包装 / system 骨架）
 │   │   ├── anthropic.mjs    # Anthropic Messages ↔ OpenAI
 │   │   ├── responses.mjs    # OpenAI Responses ↔ OpenAI
 │   │   ├── gemini.mjs       # Google Gemini 原生 ↔ OpenAI

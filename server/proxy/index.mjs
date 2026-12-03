@@ -29,6 +29,7 @@ import { anthropicToOpenAi, buildAnthropicMessage, pipeAnthropicStream } from '.
 import { responsesToOpenAi, buildResponsesReply, pipeResponsesStream } from './responses.mjs';
 import { geminiToOpenAi, buildGeminiResponse, geminiModelsPayload, pipeGeminiStream } from './gemini.mjs';
 import { sanitizeMessages } from './sanitize.mjs';
+import { officialTemplateInfo, resolveOfficialOptions } from './official.mjs';
 
 /** 允许透传给上游的字段白名单（其余一律丢弃，避免把客户端私货喂给官方接口） */
 const ALLOWED_FIELDS = [
@@ -1535,6 +1536,8 @@ function publicStatus(port, { reveal = false } = {}) {
     stats: state.stats,
     logs: state.logs.slice(0, 50),
     usage: usageView(),
+    // 官方客户端请求模板的生效开关（页面据此渲染三档选择与两个开关）
+    official: resolveOfficialOptions(cfg.proxy),
   };
 }
 
@@ -1672,6 +1675,14 @@ export function registerProxyRoutes(app, { port }) {
 
   app.get('/api/proxy/status', (req, res) => res.json(publicStatus(port, { reveal: req.query.reveal === '1' })));
 
+  /**
+   * 官方客户端请求模板（5.12.1 实测）：头清单 / 请求体默认值 / 用户消息包装 / system 段落骨架。
+   * 只读，纯静态描述 + 当前生效开关；文件头里有「为什么不注入官方 system 正文」的说明。
+   */
+  app.get('/api/proxy/official-template', (req, res) => {
+    res.json({ ...officialTemplateInfo(), options: resolveOfficialOptions(loadConfig().proxy) });
+  });
+
   app.put(
     '/api/proxy/config',
     wrap(async (req, res) => {
@@ -1679,6 +1690,14 @@ export function registerProxyRoutes(app, { port }) {
       cfg.proxy = { ...DEFAULT_PROXY, ...cfg.proxy };
       if (typeof req.body?.enabled === 'boolean') cfg.proxy.enabled = req.body.enabled;
       if (Array.isArray(req.body?.accountIds)) cfg.proxy.accountIds = req.body.accountIds.filter((x) => typeof x === 'string');
+      // 官方模板开关：只认合法值，非法值静默忽略（不把用户手改的脏值写进配置）
+      if (req.body?.official && typeof req.body.official === 'object') {
+        const cur = { ...DEFAULT_PROXY.official, ...(cfg.proxy.official || {}) };
+        if (['merge', 'strict', 'off'].includes(req.body.official.headers)) cur.headers = req.body.official.headers;
+        if (typeof req.body.official.body === 'boolean') cur.body = req.body.official.body;
+        if (typeof req.body.official.userTemplate === 'boolean') cur.userTemplate = req.body.official.userTemplate;
+        cfg.proxy.official = cur;
+      }
       if (cfg.proxy.enabled && !cfg.proxy.apiKey) cfg.proxy.apiKey = ensureKey();
       // 异步落盘：本机写盘可能被外部进程拦几十秒，同步版会把整个事件循环冻住，
       // 前端 25 秒默认超时就把「其实已经保存成功」误报成失败

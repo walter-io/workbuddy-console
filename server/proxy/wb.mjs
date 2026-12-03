@@ -17,15 +17,24 @@ import { loadAccounts, saveAccountsAsync, secretValue, STORE_DIR } from '../work
 import { variantOf } from '../workbuddy/variant.mjs';
 import { syncTokensToAuthFile } from '../workbuddy/auth.mjs';
 import { findWorkbuddyExe } from '../targets/workbuddy.mjs';
+import {
+  OFFICIAL_CLIENT,
+  buildOfficialHeaders,
+  officialBodyDefaults,
+  wrapOfficialUserMessages,
+  resolveOfficialOptions,
+} from './official.mjs';
 
 /**
  * 出站客户端版本：**运行时探测本机安装的 WorkBuddy 实际版本**（exe FileVersion），
  * 探测不到才回落默认值。此前写死 5.5.4，而本机实际安装 5.3.11——同一台设备的
  * 官方客户端与控制台出站版本不一致，是可关联的差异信号（每台机器版本还各不相同）。
  * 与真机 MachineGuid 同一哲学：出站身份与真实环境一致。
+ *
+ * 默认值 5.12.1 是官方请求模板抓包时的版本（见 official.mjs）。
  */
-const CLIENT_VERSION_FALLBACK = '5.5.4';
-const CLI_VERSION = '2.137.1';
+const CLIENT_VERSION_FALLBACK = OFFICIAL_CLIENT.version;
+const CLI_VERSION = OFFICIAL_CLIENT.cliVersion;
 let _clientVersion = null;
 async function clientVersionOnce() {
   if (_clientVersion) return _clientVersion;
@@ -156,6 +165,12 @@ function userAgent(variant, clientVersion) {
 /**
  * 组装 chat 出站头。uid/enterpriseId/domain 全部来自账号库，不额外存储副本。
  * isStream 时 Accept 要声明 event-stream，否则上游可能直接返回非流式。
+ *
+ * 出站形状按 store/config.mjs 的 `proxy.official.headers` 三档：
+ * - merge（默认）：控制台既有网关头上叠加官方 5.12.1 头族（官方值优先）；
+ * - strict：只发官方模板的 30 个显式头（+ Authorization），最像官方客户端，但老网关
+ *   若校验 X-CodeBuddy-Request / X-User-Id 会失败——用户在界面上显式选择才生效；
+ * - off：维持旧行为，只发下面的网关身份头。
  */
 export async function chatHeaders(account, { isStream = false } = {}) {
   const clientVersion = await clientVersionOnce();
@@ -211,7 +226,22 @@ export async function chatHeaders(account, { isStream = false } = {}) {
   h['X-B3-TraceId'] = reqId;
   h['X-B3-SpanId'] = newId().slice(0, 16);
   h['X-B3-Sampled'] = '1';
-  return h;
+
+  // ---- 官方客户端 5.12.1 请求模板（见 official.mjs）----
+  const official = resolveOfficialOptions();
+  if (official.headers === 'off') return h;
+  const officialHeaders = buildOfficialHeaders({
+    userAgent: userAgent(variant, clientVersion),
+    token,
+    clientVersion,
+    // 官方模板里 x-request-id 与 x-conversation-request-id 同值、b3 由 traceid 派生，
+    // 因此这里把 reqId 交给官方头生成器复用同一套 ID
+    requestId: reqId,
+  });
+  if (official.headers === 'strict') return officialHeaders;
+  // merge：官方值覆盖同名网关头（ID 派生关系、Accept-Language 等以官方口径为准），
+  // 其余网关专属头（Origin / X-CodeBuddy-Request / X-User-Id / X-Machine-ID …）保留
+  return { ...h, ...officialHeaders };
 }
 
 /** 刷新 access token（X-Refresh-Token 只允许出现在 refresh 端点） */
@@ -554,6 +584,27 @@ async function* parseSseStream(webStream) {
 }
 
 /**
+ * 出站 body 的唯一整形入口（四个协议适配器最终都收敛到这里的两次 fetch）。
+ *
+ * 为什么放在这一层而不是各协议适配器：官方模板是「发给上游的形状」，与入站协议无关；
+ * 放在这里可以保证 OpenAI / Anthropic / Responses / Gemini 四条链路行为完全一致。
+ *
+ * 顺序：stream 恒 true（官方端点只收流式）→ 官方请求体默认值 → 用户消息包装。
+ * 包装前先浅拷贝 messages 数组与条目：`wrapOfficialUserMessages` 是就地改写，
+ * 不能污染调用方用于日志 / 11128 采样的 body（采样要的是「上游看到什么」之外的原文）。
+ */
+function prepareOfficialBody(body = {}) {
+  const o = resolveOfficialOptions();
+  let out = { ...body, stream: true };
+  if (o.body) out = officialBodyDefaults(out);
+  if (o.userTemplate && Array.isArray(out.messages)) {
+    out = { ...out, messages: out.messages.map((m) => (m && typeof m === 'object' ? { ...m } : m)) };
+    wrapOfficialUserMessages(out.messages);
+  }
+  return out;
+}
+
+/**
  * 打开上游流，返回**逐帧语义事件**的异步迭代器。
  *
  * 与 chatComplete 的分工：chatComplete 面向"整体要一份结果"（OpenAI 端点用，
@@ -580,7 +631,7 @@ export async function openUpstreamStream(account, body, { headerTimeoutMs = 60_0
     res = await fetch(chatBase(variant) + CHAT_PATH, {
       method: 'POST',
       headers: await chatHeaders(account, { isStream: true }),
-      body: JSON.stringify({ ...body, stream: true }),
+      body: JSON.stringify(prepareOfficialBody(body)),
       signal: ctrl.signal,
     });
   } catch (err) {
@@ -637,7 +688,7 @@ const STREAM_IDLE_TIMEOUT_MS = 120_000;
 export async function chatComplete(account, body, { timeoutMs = 120_000, headerTimeoutMs = 60_000, signal } = {}) {
   const variant = variantOf(account).id;
   const wantStream = !!body?.stream;
-  const upstreamBody = { ...body, stream: true };
+  const upstreamBody = prepareOfficialBody(body);
 
   const ctrl = new AbortController();
   // 客户端断开传导到上游：此前非流式没有 signal，客户端取消后上游照跑、积分照烧

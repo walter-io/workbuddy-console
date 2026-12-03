@@ -908,6 +908,44 @@ export interface ProxyUsage {
   total: { requests: number; promptTokens: number; completionTokens: number };
 }
 
+/** 官方客户端请求模板开关（5.12.1 实测，见 server/proxy/official.mjs） */
+export type ProxyOfficialHeaderMode = 'merge' | 'strict' | 'off';
+
+export interface ProxyOfficialOptions {
+  /** 头族对齐强度：merge=网关头+官方头；strict=只发官方 30 个显式头；off=不改 */
+  headers: ProxyOfficialHeaderMode;
+  /** 补官方请求体默认值（stream_options / max_tokens / reasoning_effort / enable_thinking） */
+  body: boolean;
+  /** 用户消息包成 <system-reminder>+<current_time>+<user_query> */
+  userTemplate: boolean;
+}
+
+/** GET /api/proxy/official-template：模板说明书（纯静态描述 + 当前生效开关） */
+export interface ProxyOfficialTemplate {
+  client: { version: string; cliVersion: string; stainlessPackageVersion: string; stainlessRuntimeVersion: string };
+  tokenBudget: {
+    main: number;
+    compact: number;
+    splitCompact: number;
+    connectivityProbe: number;
+    continuationProbe: number;
+  };
+  transportHeaders: string[];
+  headers: Array<{ name: string; value: string; note: string; transport: boolean }>;
+  headerCount: number;
+  explicitHeaderCount: number;
+  body: { defaults: Record<string, string | number | boolean>; note: string };
+  userMessage: { template: string; rules: string[] };
+  system: {
+    totalChars: number;
+    firstLine: string;
+    sections: Array<{ tag: string; chars: number | null }>;
+    note: string;
+  };
+  compact: { maxTokens: number; shape: Record<string, unknown>; textTemplate: string };
+  options: ProxyOfficialOptions;
+}
+
 export interface ProxyStatus {
   enabled: boolean;
   baseUrl: string;
@@ -923,6 +961,8 @@ export interface ProxyStatus {
   stats: { total: number; ok: number; failed: number; lastAt: number | null };
   logs: ProxyLog[];
   usage: ProxyUsage;
+  /** 官方客户端请求模板的生效开关 */
+  official: ProxyOfficialOptions;
 }
 
 export interface ProxyTestResult {
