@@ -9,6 +9,16 @@
     <script src="/ui-fx.js" defer></script>
   </head>
   <body>
+    <script>
+      // 首屏防闪：在任何内容绘制前按本机主题选择给 body 打上 dark
+      (function () {
+        try {
+          var t = localStorage.getItem('workbuddy-console-theme');
+          var dark = t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.body.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

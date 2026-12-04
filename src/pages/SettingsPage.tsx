@@ -6,6 +6,7 @@ import {
   IconClock,
   IconCopy,
   IconDownload,
+  IconEye,
   IconLayers,
   IconRefresh,
   IconShield,
@@ -22,6 +23,7 @@ import { get, post, put, TIMEOUT } from '../lib/api';
 import { emitUpdateChecked } from '../lib/appUpdate';
 import { emitSettingsChanged } from '../lib/appSettings';
 import type { AppUpdateInfo, PlatformInfo, SettingsInfo } from '../lib/types';
+import { getTheme, setTheme, type ThemeMode } from '../lib/theme';
 import { fmtDateTime } from '../lib/format';
 import { NOTIFICATION_MAX, clearNotifications, readNotifications, type NotificationItem } from '../lib/notify';
 import { ERROR_MAX, clearErrors, readErrors, type ErrorItem } from '../lib/errlog';
@@ -124,6 +126,7 @@ export default function SettingsPage() {
 
   /* ---------------- 通用设置 ---------------- */
   const [settings, setSettings] = useState<SettingsInfo | null>(null);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(getTheme);
   const [proxyInput, setProxyInput] = useState('');
   const [savingProxy, setSavingProxy] = useState(false);
 
@@ -144,6 +147,11 @@ export default function SettingsPage() {
       .then((r) => {
         setSettings(r);
         setProxyInput(r.proxyUrl || '');
+        // 服务端配置是跨设备/重装后的最终来源；读到后立刻让界面与之一致
+        if (r.theme === 'light' || r.theme === 'dark' || r.theme === 'system') {
+          setThemeMode(r.theme);
+          setTheme(r.theme);
+        }
       })
       .catch((e) => toast('err', e.message));
     // 平台限制清单：与开关无关，始终取真实原因（restriction），用来告诉用户「打开后会放出哪几个」
@@ -220,6 +228,23 @@ export default function SettingsPage() {
     }
   };
 
+  /** 主题切换：先本地生效（不等网络），写盘失败则回滚 */
+  const chooseTheme = async (next: ThemeMode) => {
+    if (!settings || next === themeMode) return;
+    const prev = themeMode;
+    setThemeMode(next);
+    setTheme(next);
+    try {
+      const r = await put<Partial<SettingsInfo>>('/api/settings', { theme: next }, { timeoutMs: TIMEOUT.write });
+      setSettings((p) => (p ? { ...p, theme: r.theme ?? next } : p));
+      toast('ok', next === 'dark' ? '已切换到深色主题' : next === 'light' ? '已切换到浅色主题' : '已开启跟随系统主题');
+    } catch (e: any) {
+      setThemeMode(prev);
+      setTheme(prev);
+      toast('err', e?.message || '主题保存失败');
+    }
+  };
+
   const copyErrors = async () => {
     const text = errors
       .map((e) => `[${new Date(e.at).toLocaleString('zh-CN')}] ${e.kind === 'rejection' ? 'Promise拒绝' : '异常'} ${e.message}${e.source ? ` @ ${e.source}` : ''}${e.detail ? `\n${e.detail}` : ''}`)
@@ -234,6 +259,44 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
+      {/* 外观主题 */}
+      <PageSection
+        icon={<IconEye />}
+        title="外观"
+        desc="深色 / 浅色 / 跟随系统；选择会保存在本机与服务端的设置里"
+      >
+        <Card className="p-5">
+          <Row
+            label="界面主题"
+            desc="「跟随系统」会随系统的深色模式设置自动切换；手动选择则固定为指定主题"
+          >
+            <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-100/70 p-1" role="group" aria-label="界面主题">
+              {(
+                [
+                  { value: 'light', label: '浅色' },
+                  { value: 'dark', label: '深色' },
+                  { value: 'system', label: '跟随系统' },
+                ] as { value: ThemeMode; label: string }[]
+              ).map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={themeMode === o.value}
+                  onClick={() => void chooseTheme(o.value)}
+                  className={`h-8 rounded-lg px-3.5 text-xs font-medium transition-all ${
+                    themeMode === o.value
+                      ? 'bg-white text-indigo-600 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-700 hover:bg-white/60'
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </Card>
+      </PageSection>
+
       {/* 全网签到（其他平台福利代领） */}
       <NetCheckinSettings />
 

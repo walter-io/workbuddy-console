@@ -2,10 +2,13 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { installErrorCapture, pushError } from './lib/errlog';
+import { initTheme } from './lib/theme';
 import './index.css';
 
 // 先装全局错误捕获再挂载应用：启动阶段的异常也能被记录（设置页「界面错误日志」可查看）
 installErrorCapture();
+// 在 React 挂载前定好深浅色，避免首屏先白后黑闪一下
+initTheme();
 
 /**
  * 渲染兜底：某个页面的渲染异常不应让整个应用白屏。

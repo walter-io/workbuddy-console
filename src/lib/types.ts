@@ -645,6 +645,8 @@ export interface SettingsInfo {
   unlockAllPlatforms: boolean;
   /** 跨账号会话操作（转到此账号 / 同时复制会话）总闸；默认关闭（上游风控连坐封号风险） */
   allowCrossAccountOps: boolean;
+  /** 界面主题：深色 / 浅色 / 跟随系统（默认跟随系统） */
+  theme: 'light' | 'dark' | 'system';
   effectiveProxy: string | null;
   detected: WorkbuddyDetection;
   cacheDir: string;

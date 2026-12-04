@@ -39,6 +39,8 @@ const DEFAULT_SETTINGS = {
    * 开启请自行承担风险。一键去重 / 全账号会话同步汇总不在此开关范围内，维持停用。
    */
   allowCrossAccountOps: false,
+  /** 界面主题：light / dark / system（默认跟随系统） */
+  theme: 'system',
 };
 
 /**

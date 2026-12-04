@@ -1631,6 +1631,7 @@ app.get(
       autoCheckUpdate: !!cfg.settings.autoCheckUpdate,
       unlockAllPlatforms: !!cfg.settings.unlockAllPlatforms,
       allowCrossAccountOps: !!cfg.settings.allowCrossAccountOps,
+      theme: ['light', 'dark', 'system'].includes(cfg.settings.theme) ? cfg.settings.theme : 'system',
       effectiveProxy: await getProxyUrl(),
       detected: detectWorkbuddyDir(),
       cacheDir: cachePath(''),
@@ -1670,6 +1671,9 @@ app.put(
     if (typeof req.body?.allowCrossAccountOps === 'boolean') {
       cfg.settings.allowCrossAccountOps = req.body.allowCrossAccountOps;
     }
+    if (['light', 'dark', 'system'].includes(req.body?.theme)) {
+      cfg.settings.theme = req.body.theme;
+    }
     // 设置页每次切换开关都会走这里：必须异步落盘，否则写盘卡顿期间整个界面都超时
     const saveMs = await saveConfigAsync(cfg);
     if (saveMs > 2000) console.log(`[settings] 保存设置耗时 ${saveMs}ms`);
@@ -1685,6 +1689,7 @@ app.put(
       autoCheckUpdate: !!cfg.settings.autoCheckUpdate,
       unlockAllPlatforms: !!cfg.settings.unlockAllPlatforms,
       allowCrossAccountOps: !!cfg.settings.allowCrossAccountOps,
+      theme: ['light', 'dark', 'system'].includes(cfg.settings.theme) ? cfg.settings.theme : 'system',
       effectiveProxy: await getProxyUrl(),
       detected: detectWorkbuddyDir(),
     });
