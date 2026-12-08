@@ -10,7 +10,6 @@ import {
   IconSettings,
   IconShield,
   IconSparkles,
-  IconTrendUp,
   IconUsers,
   IconWarning,
   IconZap,
@@ -25,7 +24,6 @@ import SettingsPage from './pages/SettingsPage';
 import PlatformPage, { type PlatformTab } from './pages/PlatformPage';
 import WorkBuddyPage, { type WorkBuddyTab } from './pages/WorkBuddyPage';
 import NetCheckinPage from './pages/NetCheckinPage';
-import DouyinHotPage from './pages/DouyinHotPage';
 import DoubaoPage from './pages/DoubaoPage';
 import LoomyPage from './pages/LoomyPage';
 
@@ -37,7 +35,6 @@ const TABS = [
   { id: 'loomy', label: 'loomy', desc: 'Loomy 反向代理 · 免费积分 · 请求日志', icon: IconBox },
   { id: 'platform', label: '免费模型', desc: '免费模型 · 平台额度 · API Keys', icon: IconGrid },
   { id: 'netcheckin', label: '全网签到', desc: '其他 AI 平台的每日福利交给控制台代领（含 zcode 管理）', icon: IconZap },
-  { id: 'douyinhot', label: '热点追踪', desc: '定时拉取抖音热点话题与近三天的高热度视频', icon: IconTrendUp },
   { id: 'settings', label: '设置', desc: '网络代理 · 全网签到自动领取 · 通知历史 · 界面错误日志 · 关于', icon: IconSettings },
 ] as const;
 
@@ -267,15 +264,13 @@ export default function App() {
    * 其余页面按 tab 一一对应；WorkBuddy 设置沿用设置页的指南。
    */
   const currentGuide: GuideKey =
-    tab === 'douyinhot'
-      ? 'douyinhot'
-      : tab === 'platform'
-        ? platformTab
-        : tab === 'workbuddy'
-          ? wbTab === 'wbsettings' ? 'settings' : wbTab
-          : tab === 'doubao'
-            ? 'netcheckin'
-            : tab;
+    tab === 'platform'
+      ? platformTab
+      : tab === 'workbuddy'
+        ? wbTab === 'wbsettings' ? 'settings' : wbTab
+        : tab === 'doubao'
+          ? 'netcheckin'
+          : tab;
 
   return (
     <ToastProvider>
@@ -365,7 +360,6 @@ export default function App() {
                     {id === 'doubao' && <DoubaoPage />}
                     {id === 'loomy' && <LoomyPage />}
                     {id === 'netcheckin' && <NetCheckinPage />}
-                    {id === 'douyinhot' && <DouyinHotPage />}
                     {id === 'settings' && <SettingsPage />}
                   </div>
                 ))}

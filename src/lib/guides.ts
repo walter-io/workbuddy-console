@@ -22,7 +22,7 @@ export interface Guide {
   prompt?: { title: string; desc?: string; text: string };
 }
 
-export type GuideKey = 'accounts' | 'models' | 'keys' | 'quota' | 'proxy' | 'stats' | 'credits' | 'settings' | 'netcheckin' | 'zcode' | 'loomy' | 'douyinhot';
+export type GuideKey = 'accounts' | 'models' | 'keys' | 'quota' | 'proxy' | 'stats' | 'credits' | 'settings' | 'netcheckin' | 'zcode' | 'loomy';
 
 export const GUIDES: Record<GuideKey, Guide> = {
   accounts: {
@@ -360,31 +360,6 @@ export const GUIDES: Record<GuideKey, Guide> = {
       '豆包的「免费用豆包」活动页每天 200 额度、周一翻倍；领取成功后按钮会直接消失，引擎按「活动页还在但入口不在」判定已完成，不会重复点。',
       '各平台的登录态按平台分别保存在 ~/.free-token/checkin/profiles/<平台>/，属于账号凭据，不要外传；想接入新平台，在 ~/.free-token/checkin/config.json 的 custom 数组里加一条即可。',
       '多数平台用户协议禁止自动化，请只在本人设备、本人账号上使用，不要批量多账号。',
-    ],
-  },
-
-  douyinhot: {
-    title: '抖音热点追踪使用指南',
-    subtitle: '定时把热点话题和近期高热度视频拉到本机',
-    steps: [
-      {
-        title: '看最近一次抓取结果',
-        desc: '页面打开就显示最近一轮的热点话题榜和视频列表，按热度值/点赞数排序。点话题去抖音搜索页，点视频卡片去抖音原视频页。',
-      },
-      {
-        title: '手动抓取',
-        desc: '抖音热榜随时在变，点「立即抓取」可以马上跑一轮；抓取需要打开浏览器渲染页面，约几十秒，期间按钮会显示进行中。',
-      },
-      {
-        title: '调整采集周期',
-        desc: '默认每 2 小时自动抓一次，只保留发布在近 3 天内的视频。周期和回看窗口都可以在页面顶部改，改完立即生效。',
-      },
-    ],
-    tips: [
-      '数据来自抖音网页公开热榜（由本机浏览器渲染后读取），不需要登录抖音账号；没有调用官方开放接口，也不会读取你的私信或账号资料。',
-      'douyin-open-cli 当前版本没有热点榜接口，只有作品查询、文本解析和收藏查询；页面上的「CLI 状态」仅用于说明本地 CLI 是否已授权，与热点数据无关。',
-      '热点榜是平台实时内容，可能包含突发事件或争议话题；这里只是原样记录，不代表任何立场。',
-      '抓取结果保存在 ~/.free-token/douyin-hot/，包含最近一次快照与近 60 轮流水，可随时在本机查阅。',
     ],
   },
 };
