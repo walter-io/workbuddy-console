@@ -1965,6 +1965,16 @@ import { clientProbe, isClientRunning, quitClientGracefully } from './netcheckin
 import { startLogin, cancelLogin, loginState } from './netcheckin/login.mjs';
 import { startNetCheckinScheduler, nextWindowAt } from './netcheckin/scheduler.mjs';
 
+/* ---------------- 抖音热点追踪 ---------------- */
+import {
+  loadConfig as loadHotConfig,
+  saveConfigAsync as saveHotConfig,
+  readLatest as readHotLatest,
+  readHistory as readHotHistory,
+} from './douyinhot/store.mjs';
+import { refreshHot as refreshDouyinHot, hotBusy, startDouyinHotScheduler } from './douyinhot/scheduler.mjs';
+import { getCliStatus as getDouyinCliStatus } from './douyinhot/cli.mjs';
+
 /** 状态接口：平台清单 + 最近结果 + 14 天矩阵 + 定时设置。
  *  缓存失效看两处：60 秒自然过期，或 runEpoch 变了（一轮跑完状态必然变了）。
  *  客户端进程扫描有开销（每个客户端一次 tasklist），所以不能每次都现扫。
@@ -2119,7 +2129,64 @@ app.get(
 );
 
 // 进程内定时器：启动补领 + 每分钟巡检（控制台常驻，无需系统计划任务）
+/* ---------------- 抖音热点追踪 ---------------- */
+
+app.get(
+  '/api/douyin-hot/state',
+  wrap(async (req, res) => {
+    const cli = await getDouyinCliStatus({ force: req.query.cliRefresh === '1' });
+    res.json({
+      config: loadHotConfig(),
+      latest: readHotLatest(),
+      history: readHotHistory(20),
+      busy: hotBusy(),
+      cli,
+    });
+  })
+);
+
+/** 手动抓一轮：浏览器渲染热榜页面需要几十秒，超时时间要覆盖 */
+app.post(
+  '/api/douyin-hot/refresh',
+  wrap(async (req, res) => {
+    try {
+      const snapshot = await refreshDouyinHot({ source: 'manual' });
+      res.json({ ok: true, latest: snapshot });
+    } catch (e) {
+      res.status(502).json({ ok: false, error: String(e?.message || e).split('\n')[0] });
+    }
+  })
+);
+
+app.put(
+  '/api/douyin-hot/config',
+  wrap(async (req, res) => {
+    const cfg = loadHotConfig();
+    const body = req.body || {};
+    if (typeof body.enabled === 'boolean') cfg.enabled = body.enabled;
+    for (const [key, min, max] of [
+      ['intervalHours', 1, 24],
+      ['lookbackHours', 6, 168],
+      ['maxTopics', 10, 100],
+      ['maxVideos', 10, 100],
+    ]) {
+      const n = Number(body[key]);
+      if (Number.isFinite(n)) cfg[key] = Math.max(min, Math.min(max, Math.round(n)));
+    }
+    await saveHotConfig(cfg);
+    res.json({ ok: true, config: cfg });
+  })
+);
+
+app.get(
+  '/api/douyin-hot/history',
+  wrap(async (req, res) => {
+    res.json({ history: readHotHistory(60) });
+  })
+);
+
 startNetCheckinScheduler();
+startDouyinHotScheduler();
 
 
 
