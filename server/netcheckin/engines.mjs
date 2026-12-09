@@ -1009,6 +1009,10 @@ export async function runClientCheckin(platform, { logger, shotDir, dryRun = fal
           const opened = await act(async (p) => {
             const loc = p.locator(sel).first();
             if (await loc.isVisible({ timeout: 1500 })) {
+              // 客户端常有营销弹窗（Trae 双12「会员低至7折」等）盖住账户菜单：
+              // 按钮 visible 但点击落在遮罩上。先清遮挡再点，否则菜单打不开 →
+              // 后面找「签到」按钮落空，误报 not_found。只在被挡时才动，无遮挡秒返回。
+              await unblockElement(p, sel, logger);
               logger?.step?.(`打开前置菜单: ${sel}`);
               await loc.click({ timeout: 4000 });
               await sleep(1500);
