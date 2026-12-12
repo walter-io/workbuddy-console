@@ -258,15 +258,19 @@ function shortExecError(err) {
 /**
  * WorkBuddy 桌面端的进程名（PowerShell 的 `-Name` 与 tasklist 的 `IMAGENAME` 都用它）。
  *
+ * 5.13.1 起官方改成版本化目录布局：根目录 `WorkBuddy.exe` 只作启动器，真正运行的主进程
+ * 是 `versions/<ver>/WorkBuddy-app.exe`（进程名 `WorkBuddy-app`）。两个名字都必须登记：
+ * 只留旧名会检测不到新客户端（status 显示 running:false），只留新名则老版本又失效。
+ *
  * 探测与结束进程的函数都接受 `names` 覆盖它——**只为自动化测试**：
  * 测试机上真实 WorkBuddy 多半正在运行，用同名替身进程才能真实验证
  * 「优雅退出 → 强杀 → 确认消失」这条升级逻辑，而不必关掉真的客户端。
  *
  * ⚠️ 千万别改成通配符（`WorkBuddy*`）：两者的匹配都是**按映像名精确**的，而控制台自己打包后的
  * 进程叫 `WorkBuddy Console`（electron-builder 的 productName）。一旦放宽成前缀匹配，
- * 切号时就会**把控制台自己杀掉**，切换动作当场中断。
+ * 切号时就会**把控制台自己杀掉**，切换动作当场中断。这里用逐个精确名，不用前缀。
  */
-export const WORKBUDDY_PROCESS_NAMES = ['WorkBuddy'];
+export const WORKBUDDY_PROCESS_NAMES = ['WorkBuddy', 'WorkBuddy-app'];
 
 /** 解析 PowerShell 序列化的启动时间：PS 5.1 为 "/Date(ms)/"，PS 7 为 ISO 字符串 */
 function parseStartTime(v) {
@@ -1001,6 +1005,28 @@ async function tasklistAlive(exe) {
 }
 
 /**
+ * 按登记的**精确**进程名逐个 taskkill /T /F（不用通配符，避免误杀打包后的控制台自身）。
+ *
+ * 5.13.1 起官方主进程名从 `WorkBuddy` 变成 `WorkBuddy-app`，旧逻辑只杀 names[0] 会漏掉新版：
+ * 结果是"关闭成功"但客户端还活着，切号时旧实例随即改写登录态。这里对所有已知名字各发一次，
+ * 并返回是否真的杀到进程（wasRunning）与非"本来就不在"的失败项（failures），交给调用方按原语义判定。
+ */
+async function taskkillAllNames(names, timeout = 6000) {
+  let wasRunning = false;
+  const failures = [];
+  for (const name of names) {
+    const exe = String(name || 'WorkBuddy').replace(/\.exe$/i, '') + '.exe';
+    try {
+      await run('taskkill', ['/IM', exe, '/T', '/F'], timeout, { windowsHide: true });
+      wasRunning = true;
+    } catch (e) {
+      if (Number(e?.code) !== 128) failures.push({ exe, err: e }); // 128 = 该名字下本来就没进程
+    }
+  }
+  return { wasRunning, failures };
+}
+
+/**
  * 关进程前解析 exe 路径的完整顺序（冷路径，只多一次探测）：
  * 调用方传入的真实路径 → 缓存 → **趁进程还活着问一次** → 扫描/注册表。
  *
@@ -1058,15 +1084,10 @@ export async function killWorkbuddy(detectedPath = null) {
   // 目标机器每 spawn 一个外部命令可能要 3~7 秒，循环枚举会把关闭拖到几十秒。
   const t0 = Date.now();
   const exePath = await resolveExePathBeforeKill(detectedPath);
-  const exe = String(WORKBUDDY_PROCESS_NAMES[0] || 'WorkBuddy').replace(/\.exe$/i, '') + '.exe';
-  let wasRunning = true;
-  try {
-    await run('taskkill', ['/IM', exe, '/T', '/F'], 6000, { windowsHide: true });
-  } catch (e) {
-    if (Number(e?.code) === 128) wasRunning = false; // 128 = 本来就不在
-    // 收尾强杀是尽力而为，失败只留痕（调用方本来就把异常降级成 stopped:false）
-    else console.log(`[kill] taskkill 失败：${shortExecError(e)}`);
-  }
+  // 覆盖全部精确进程名（WorkBuddy + WorkBuddy-app）：5.13.1 主进程改名后只杀旧名会漏掉
+  const { wasRunning, failures } = await taskkillAllNames(WORKBUDDY_PROCESS_NAMES);
+  // 收尾强杀是尽力而为，失败只留痕（调用方本来就把异常降级成 stopped:false）
+  for (const f of failures) console.log(`[kill] taskkill ${f.exe} 失败：${shortExecError(f.err)}`);
   if (wasRunning) await sleep(400);
   console.log('[kill] 关闭命令完成 ' + (Date.now() - t0) + 'ms（wasRunning=' + wasRunning + '）');
   // forced 如实反映「是否真的动过手」：本来就没人运行时 false（测试与 UI 文案都依赖）
@@ -1092,25 +1113,21 @@ export async function stopWorkbuddy({ names = WORKBUDDY_PROCESS_NAMES, detectedP
   const t0 = Date.now();
   // 杀之前先把真实路径记下来：这一行是「自动重新打开」能找到 exe 的前提
   const exePath = await resolveExePathBeforeKill(detectedPath);
-  const exe = String(names[0] || 'WorkBuddy').replace(/\.exe$/i, '') + '.exe';
-  let wasRunning = true;
-  try {
-    await run('taskkill', ['/IM', exe, '/T', '/F'], 6000, { windowsHide: true });
-  } catch (e) {
-    if (Number(e?.code) === 128) {
-      wasRunning = false; // 128 = 本来就不在
-    } else {
-      const alive = await tasklistAlive(exe);
-      if (alive === true) {
-        throw new Error(
-          `无法结束 WorkBuddy（${shortExecError(e)}）：进程仍在运行，已中止以免登录态被改写。` +
-            `请以管理员身份运行控制台后重试，或手动退出 WorkBuddy`
-        );
-      }
-      if (alive === null) {
-        throw new Error(`无法确认 WorkBuddy 是否已退出（${shortExecError(e)}），为安全起见已中止`);
-      }
-      wasRunning = false; // 进程确实不在了，taskkill 只是没找到目标
+  // 对所有精确进程名各发一次（WorkBuddy + WorkBuddy-app），5.13.1 改名后不再漏杀新主进程
+  const { wasRunning: killedAny, failures } = await taskkillAllNames(names);
+  let wasRunning = killedAny;
+  // 若某个名字 taskkill 报了非"本来不在"的错，逐个确认它是否真的还活着——
+  // 权限不足必须中止（否则登录态会被旧实例改写），确实不在了才放行。
+  for (const { exe, err } of failures) {
+    const alive = await tasklistAlive(exe);
+    if (alive === true) {
+      throw new Error(
+        `无法结束 WorkBuddy（${exe}，${shortExecError(err)}）：进程仍在运行，已中止以免登录态被改写。` +
+          `请以管理员身份运行控制台后重试，或手动退出 WorkBuddy`
+      );
+    }
+    if (alive === null) {
+      throw new Error(`无法确认 WorkBuddy（${exe}）是否已退出（${shortExecError(err)}），为安全起见已中止`);
     }
   }
   if (wasRunning) await sleep(400);
@@ -1240,7 +1257,6 @@ export async function restartWorkbuddy() {
   if (!proc.running) throw new Error('未检测到运行中的 WorkBuddy 进程，无需重启（下次启动自动生效）');
   if (process.platform === 'win32') {
     if (!proc.pid) throw new Error('未获取到进程 ID，无法重启');
-    const imName = String(WORKBUDDY_PROCESS_NAMES[0] || 'WorkBuddy').replace(/\.exe$/i, '') + '.exe';
     /**
      * 按主进程树杀 + 杀完验证。此前直接 `await run(taskkill /PID …)` 且不看结果：
      * - 探测与杀之间的竞态（进程刚好自己退出）→ taskkill 128 → 原始报错带着 GBK 乱码
@@ -1253,25 +1269,18 @@ export async function restartWorkbuddy() {
       await run('taskkill', ['/PID', String(proc.pid), '/T', '/F'], 10000, { windowsHide: true });
     } catch (e) {
       if (Number(e?.code) !== 128) {
-        // 128 = 已不在（竞态，按已死处理）；其它失败退回按映像名全量结束
-        try {
-          await run('taskkill', ['/IM', imName, '/T', '/F'], 10000, { windowsHide: true });
-        } catch (e2) {
-          if (Number(e2?.code) !== 128) {
-            throw new Error(`结束 WorkBuddy 失败（${shortExecError(e2)}），请手动退出 WorkBuddy 后重试`);
-          }
+        // 128 = 已不在（竞态，按已死处理）；其它失败退回按映像名全量结束（覆盖 WorkBuddy + WorkBuddy-app）
+        const fallback = await taskkillAllNames(WORKBUDDY_PROCESS_NAMES, 10000);
+        if (fallback.failures.length) {
+          throw new Error(`结束 WorkBuddy 失败（${shortExecError(fallback.failures[0].err)}），请手动退出 WorkBuddy 后重试`);
         }
       }
     }
     await sleep(1500);
     // 杀完必须确认真的没了；幸存者再补一轮全量，仍活着就明说而不是硬着头皮重开
     if ((await detectWorkbuddyProcess().catch(() => null))?.running) {
-      try {
-        await run('taskkill', ['/IM', imName, '/T', '/F'], 10000, { windowsHide: true });
-        await sleep(800);
-      } catch {
-        /* 下一行探测再确认 */
-      }
+      await taskkillAllNames(WORKBUDDY_PROCESS_NAMES, 10000);
+      await sleep(800);
       if ((await detectWorkbuddyProcess().catch(() => null))?.running) {
         throw new Error('WorkBuddy 未能完全退出（进程被占用或权限不足），请手动退出后重试');
       }

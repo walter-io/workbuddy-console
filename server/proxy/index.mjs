@@ -24,7 +24,7 @@ import { loadConfig, saveConfigAsync, DEFAULT_PROXY, atomicWriteJsonAsync } from
 import { loadAccounts, accountMeta, secretValue, STORE_DIR } from '../workbuddy/accounts.mjs';
 import { variantOf, VARIANT_LIST, authFilePath } from '../workbuddy/variant.mjs';
 import { getAccountBalances } from '../workbuddy/credits.mjs';
-import { chatComplete, refreshAccessToken, fetchUpstreamModels, openUpstreamStream } from './wb.mjs';
+import { chatComplete, refreshAccessToken, fetchUpstreamModels, openUpstreamStream, getDetectedClientVersion } from './wb.mjs';
 import { anthropicToOpenAi, buildAnthropicMessage, pipeAnthropicStream } from './anthropic.mjs';
 import { responsesToOpenAi, buildResponsesReply, pipeResponsesStream } from './responses.mjs';
 import { geminiToOpenAi, buildGeminiResponse, geminiModelsPayload, pipeGeminiStream } from './gemini.mjs';
@@ -1680,7 +1680,13 @@ export function registerProxyRoutes(app, { port }) {
    * 只读，纯静态描述 + 当前生效开关；文件头里有「为什么不注入官方 system 正文」的说明。
    */
   app.get('/api/proxy/official-template', (req, res) => {
-    res.json({ ...officialTemplateDescriptor(), options: resolveOfficialOptions(loadConfig().proxy) });
+    const descriptor = officialTemplateDescriptor();
+    // clientVersion 展示本机探测到的真实版本（5.13.x 版本化布局下不再等于抓包样本版本）
+    getDetectedClientVersion().then((v) => {
+      res.json({ ...descriptor, clientVersion: v || descriptor.clientVersion, options: resolveOfficialOptions(loadConfig().proxy) });
+    }).catch(() => {
+      res.json({ ...descriptor, options: resolveOfficialOptions(loadConfig().proxy) });
+    });
   });
 
   app.put(

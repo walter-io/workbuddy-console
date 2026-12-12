@@ -36,24 +36,70 @@ import {
 const CLIENT_VERSION_FALLBACK = OFFICIAL_CLIENT.version;
 const CLI_VERSION = OFFICIAL_CLIENT.cliVersion;
 let _clientVersion = null;
+
+/** 读某个 exe 的 FileVersion（Windows PowerShell；失败返回 null） */
+function exeFileVersion(exe) {
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${String(exe).replace(/'/g, "''")}').VersionInfo.FileVersion`],
+      { timeout: 8000, windowsHide: true },
+      (err, stdout) => resolve(err ? null : String(stdout || '').trim())
+    );
+  });
+}
+
+/**
+ * 5.13.x 起官方改用版本化目录布局，真实版本不在根目录的启动器 WorkBuddy.exe 里：
+ * 根目录 exe 只是常驻启动器，其 FileVersion 会停在首次安装的版本（本机实测 5.12.1），
+ * 真正运行的是 versions/<ver>/WorkBuddy-app.exe（FileVersion 5.13.1）。
+ * 若继续读启动器，出站版本会永远落后、与真实客户端不一致（可关联的风控差异信号）。
+ *
+ * 策略：从启动器所在安装根找 versions/ 下版本号最大的 WorkBuddy-app.exe，读它的真实 FileVersion；
+ * 找不到版本化目录（老布局）时回退到读启动器本身。
+ */
+async function detectInstalledVersion(exe) {
+  try {
+    const installRoot = exe ? path.dirname(exe) : null;
+    if (installRoot) {
+      const versionsDir = path.join(installRoot, 'versions');
+      if (fs.existsSync(versionsDir)) {
+        const dirs = fs.readdirSync(versionsDir, { withFileTypes: true })
+          .filter((d) => d.isDirectory() && /^\d+\.\d+\.\d+/.test(d.name))
+          .map((d) => d.name)
+          .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+        for (const ver of dirs) {
+          const appExe = path.join(versionsDir, ver, 'WorkBuddy-app.exe');
+          if (!fs.existsSync(appExe)) continue;
+          const v = await exeFileVersion(appExe);
+          if (/^\d+(\.\d+)+$/.test(v || '')) return v;
+          // FileVersion 读不到时，目录名本身就是版本号（5.13.1）
+          if (/^\d+(\.\d+)+$/.test(ver)) return ver;
+        }
+      }
+    }
+  } catch {
+    /* 版本化布局探测失败，回退到读 exe */
+  }
+  // 老布局 / 兜底：直接读 exe 的 FileVersion
+  const v = exe ? await exeFileVersion(exe) : null;
+  return /^\d+(\.\d+)+$/.test(v || '') ? v : null;
+}
+
+/** 供设置页展示：探测到的本机客户端真实版本（不触发副作用，复用缓存） */
+export async function getDetectedClientVersion() {
+  return clientVersionOnce();
+}
+
 async function clientVersionOnce() {
   if (_clientVersion) return _clientVersion;
   try {
     const exe = findWorkbuddyExe();
-    if (exe) {
-      const v = await new Promise((resolve) => {
-        execFile(
-          'powershell.exe',
-          ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${String(exe).replace(/'/g, "''")}').VersionInfo.FileVersion`],
-          { timeout: 8000, windowsHide: true },
-          (err, stdout) => resolve(err ? null : String(stdout || '').trim())
-        );
-      });
-      if (/^\d+(\.\d+)+$/.test(v || '')) {
-        _clientVersion = v;
-        console.log(`[wb] 出站客户端版本对齐本机安装版本：${v}`);
-        return v;
-      }
+    const v = await detectInstalledVersion(exe);
+    if (v) {
+      _clientVersion = v;
+      console.log(`[wb] 出站客户端版本对齐本机安装版本：${v}`);
+      return v;
     }
   } catch {
     /* 探测失败回落默认 */
